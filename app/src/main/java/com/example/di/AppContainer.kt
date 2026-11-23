@@ -1,0 +1,39 @@
+package com.example.di
+
+import android.content.Context
+import com.example.data.local.LexGuardDatabase
+import com.example.data.local.SessionPreferences
+import com.example.data.repository.AuthRepository
+import com.example.data.repository.DocumentRepository
+import com.example.data.repository.LegalAiRepository
+import com.example.data.repository.RoutingLegalAiRepository
+
+class AppContainer(context: Context) {
+    private val appContext = context.applicationContext
+
+    val database: LexGuardDatabase by lazy {
+        LexGuardDatabase.getInstance(appContext)
+    }
+
+    val preferences: SessionPreferences by lazy {
+        SessionPreferences(appContext)
+    }
+
+    val legalAiRepository: LegalAiRepository by lazy {
+        RoutingLegalAiRepository(preferences)
+    }
+
+    val authRepository: AuthRepository by lazy {
+        AuthRepository(
+            userDao = database.userDao(),
+            preferences = preferences
+        )
+    }
+
+    val documentRepository: DocumentRepository by lazy {
+        DocumentRepository(
+            documentDao = database.documentDao(),
+            legalAiRepository = legalAiRepository
+        )
+    }
+}

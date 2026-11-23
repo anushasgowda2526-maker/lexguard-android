@@ -1,0 +1,6 @@
+{
+  "name": "LexGuard",
+  "description": "AI Legal Document Risk Analysis Suite with multi-language support, clause risk classification, contradiction detection, PII masking, and PDF reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
