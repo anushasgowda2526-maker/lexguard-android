@@ -22,8 +22,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.UploadFile
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -38,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,15 +52,20 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.i18n.AppStrings
+import com.example.domain.model.ExtractionStatus
 import com.example.ui.components.LanguageSelectorChips
 import com.example.ui.components.SampleAiNoticeBanner
 import com.example.ui.theme.CrispBorder
 import com.example.ui.theme.DeepNavy
+import com.example.ui.theme.DeepPurpleText
 import com.example.ui.theme.HighRiskBg
 import com.example.ui.theme.HighRiskBorder
 import com.example.ui.theme.HighRiskRed
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LavenderBorder
+import com.example.ui.theme.LowRiskBg
+import com.example.ui.theme.LowRiskBorder
+import com.example.ui.theme.LowRiskEmerald
 import com.example.ui.theme.MediumRiskAmber
 import com.example.ui.theme.MediumRiskBg
 import com.example.ui.theme.MediumRiskBorder
@@ -110,7 +119,7 @@ fun AnalyzeScreen(
             }
         }
 
-        // PDF & DOCX Upload Card
+        // Document Upload, Extraction Progress & Text Verification Card
         item {
             Card(
                 modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth(),
@@ -149,72 +158,138 @@ fun AnalyzeScreen(
 
                     Spacer(Modifier.height(14.dp))
 
-                    OutlinedButton(
-                        onClick = {
-                            documentPickerLauncher.launch(
-                                arrayOf(
-                                    "application/pdf",
-                                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                                    "text/plain"
-                                )
-                            )
-                        },
-                        enabled = !state.isExtracting && !state.isAnalyzing,
-                        border = BorderStroke(1.dp, DeepNavy),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("analyze_pick_document_button")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (state.isExtracting) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                color = DeepNavy,
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(Modifier.width(8.dp))
-                        } else {
-                            Icon(
-                                imageVector = Icons.Rounded.Description,
-                                contentDescription = strings.choosePdfDocxButton,
-                                tint = DeepNavy,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Text(strings.choosePdfDocxButton, color = DeepNavy)
-                    }
-
-                    if (state.rawText.isNotBlank()) {
-                        Spacer(Modifier.height(10.dp))
-                        Surface(
-                            color = SoftAlabaster,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, CrispBorder),
-                            modifier = Modifier.fillMaxWidth()
+                        OutlinedButton(
+                            onClick = {
+                                documentPickerLauncher.launch(
+                                    arrayOf(
+                                        "application/pdf",
+                                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                        "text/plain",
+                                        "image/jpeg",
+                                        "image/png"
+                                    )
+                                )
+                            },
+                            enabled = !state.isExtracting && !state.isAnalyzing,
+                            border = BorderStroke(1.dp, DeepNavy),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("analyze_pick_document_button")
                         ) {
-                            Row(
-                                modifier = Modifier.padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = "Document loaded",
-                                    tint = SubtlePurple,
-                                    modifier = Modifier.size(16.dp)
+                            if (state.isExtracting) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = DeepNavy,
+                                    strokeWidth = 2.dp
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = "${state.fileName} (${state.fileType}, ${state.pageCount}p • ${state.rawText.length} chars)",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = DeepNavy
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Description,
+                                    contentDescription = strings.choosePdfDocxButton,
+                                    tint = DeepNavy,
+                                    modifier = Modifier.size(18.dp)
                                 )
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text(strings.choosePdfDocxButton, color = DeepNavy, maxLines = 1)
+                        }
+
+                        if (state.canRetryExtraction && !state.isExtracting) {
+                            TextButton(
+                                onClick = { viewModel.retryExtraction(context) },
+                                enabled = !state.isAnalyzing,
+                                modifier = Modifier.testTag("analyze_retry_extraction_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = "Retry extraction",
+                                    tint = SubtlePurple,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("Retry", color = SubtlePurple)
                             }
                         }
                     }
 
-                    if (state.warningMessage != null) {
+                    // Live Extraction & OCR Progress
+                    if (state.isExtracting) {
+                        val prog = state.extractionProgress
+                        Spacer(Modifier.height(12.dp))
+                        Surface(
+                            color = SoftLavender,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, LavenderBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = if (prog.status == ExtractionStatus.RUNNING_OCR) {
+                                            "Running OCR..."
+                                        } else {
+                                            "Extracting Document..."
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = DeepPurpleText
+                                    )
+                                    if (prog.totalPages > 0) {
+                                        Text(
+                                            text = "Page ${prog.currentPage} of ${prog.totalPages}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            color = DeepPurpleText
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                if (prog.totalPages > 0) {
+                                    LinearProgressIndicator(
+                                        progress = {
+                                            (prog.currentPage.toFloat() / prog.totalPages.toFloat()).coerceIn(0f, 1f)
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        color = SubtlePurple,
+                                        trackColor = PureWhite
+                                    )
+                                } else {
+                                    LinearProgressIndicator(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        color = SubtlePurple,
+                                        trackColor = PureWhite
+                                    )
+                                }
+                                if (prog.message.isNotBlank()) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = prog.message,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SlateMuted
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Extraction Status Summary Card
+                    if (!state.isExtracting && state.extractionStatus != ExtractionStatus.IDLE) {
+                        Spacer(Modifier.height(12.dp))
+                        ExtractionStatusBanner(state = state)
+                    }
+
+                    // Warnings & Page-Specific OCR Errors
+                    if (state.warnings.isNotEmpty() || state.pageErrors.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))
                         Surface(
                             color = MediumRiskBg,
@@ -222,12 +297,30 @@ fun AnalyzeScreen(
                             border = BorderStroke(1.dp, MediumRiskBorder),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = state.warningMessage.orEmpty(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MediumRiskAmber,
-                                modifier = Modifier.padding(10.dp)
-                            )
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.WarningAmber,
+                                        contentDescription = "Extraction warning",
+                                        tint = MediumRiskAmber,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "Extraction & OCR Notices",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MediumRiskAmber
+                                    )
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                (state.warnings + state.pageErrors).forEach { msg ->
+                                    Text(
+                                        text = "• $msg",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = DeepNavy
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -237,6 +330,7 @@ fun AnalyzeScreen(
                         value = state.fileName,
                         onValueChange = viewModel::onFileNameChanged,
                         label = { Text("Document Title") },
+                        placeholder = { Text("Upload a file or enter document title") },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -245,12 +339,32 @@ fun AnalyzeScreen(
 
                     Spacer(Modifier.height(10.dp))
 
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Verify & Edit Extracted Text",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = DeepNavy
+                        )
+                        Text(
+                            text = "${state.rawText.length} chars",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = JetBrainsMonoFontFamily,
+                            color = SlateMuted,
+                            modifier = Modifier.testTag("analyze_char_count")
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+
                     OutlinedTextField(
                         value = state.rawText,
                         onValueChange = viewModel::onRawTextChanged,
                         label = { Text(strings.pasteContractLabel) },
                         minLines = 6,
-                        maxLines = 10,
+                        maxLines = 12,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("analyze_text_input")
@@ -402,6 +516,76 @@ fun AnalyzeScreen(
         }
     }
 }
+
+@Composable
+private fun ExtractionStatusBanner(state: com.example.ui.viewmodel.AnalyzeUiState) {
+    val (bg, border, tint, icon, label) = when (state.extractionStatus) {
+        ExtractionStatus.COMPLETED -> Tuple5(
+            LowRiskBg, LowRiskBorder, LowRiskEmerald, Icons.Rounded.CheckCircle,
+            if (state.ocrUsed) "Extracted via OCR" else "Digital Text Extracted"
+        )
+        ExtractionStatus.PARTIAL_SUCCESS -> Tuple5(
+            MediumRiskBg, MediumRiskBorder, MediumRiskAmber, Icons.Rounded.WarningAmber,
+            "Partial Extraction (Verify Text)"
+        )
+        ExtractionStatus.SCANNED_NO_TEXT -> Tuple5(
+            HighRiskBg, HighRiskBorder, HighRiskRed, Icons.Rounded.ErrorOutline,
+            "Scanned Document — No Text Found"
+        )
+        ExtractionStatus.EMPTY_DOCUMENT -> Tuple5(
+            HighRiskBg, HighRiskBorder, HighRiskRed, Icons.Rounded.ErrorOutline,
+            "Empty Document"
+        )
+        ExtractionStatus.CORRUPTED_FILE -> Tuple5(
+            HighRiskBg, HighRiskBorder, HighRiskRed, Icons.Rounded.ErrorOutline,
+            "Corrupted or Invalid File"
+        )
+        ExtractionStatus.UNSUPPORTED_FORMAT -> Tuple5(
+            HighRiskBg, HighRiskBorder, HighRiskRed, Icons.Rounded.ErrorOutline,
+            "Unsupported File Format"
+        )
+        ExtractionStatus.SIZE_LIMIT_EXCEEDED -> Tuple5(
+            HighRiskBg, HighRiskBorder, HighRiskRed, Icons.Rounded.ErrorOutline,
+            "File Exceeds 15 MB Limit"
+        )
+        ExtractionStatus.OCR_FAILED -> Tuple5(
+            HighRiskBg, HighRiskBorder, HighRiskRed, Icons.Rounded.ErrorOutline,
+            "OCR Failed"
+        )
+        else -> return
+    }
+
+    Surface(
+        color = bg,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, border),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("analyze_extraction_status")
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = tint
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            val confStr = state.ocrConfidence?.let { " • OCR confidence ${(it * 100).toInt()}%" }.orEmpty()
+            val engineStr = state.ocrEngineLabel?.let { " • $it" }.orEmpty()
+            Text(
+                text = "${state.fileName} (${state.fileType}, ${state.pageCount}p • ${state.rawText.length} chars$engineStr$confStr)",
+                style = MaterialTheme.typography.bodySmall,
+                color = DeepNavy
+            )
+        }
+    }
+}
+
+private data class Tuple5<A, B, C, D, E>(val first: A, val second: B, val third: C, val fourth: D, val fifth: E)
 
 @Composable
 private fun PiiCountChip(label: String, count: Int, modifier: Modifier = Modifier) {

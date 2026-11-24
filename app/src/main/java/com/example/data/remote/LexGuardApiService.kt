@@ -2,13 +2,17 @@ package com.example.data.remote
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.Path
 import java.util.concurrent.TimeUnit
 
@@ -89,6 +93,14 @@ data class DocumentQaResponseDto(
     @Json(name = "answer") val answer: String
 )
 
+@JsonClass(generateAdapter = true)
+data class OcrExtractResponseDto(
+    @Json(name = "text") val text: String,
+    @Json(name = "confidence") val confidence: Float? = null,
+    @Json(name = "language") val language: String = "en",
+    @Json(name = "engine") val engine: String = "fastapi-ocr"
+)
+
 /**
  * Retrofit contract prepared for integration with a secure Python FastAPI backend.
  */
@@ -110,6 +122,13 @@ interface LexGuardApiService {
         @Path("documentId") documentId: String,
         @Body request: DocumentQaRequestDto
     ): DocumentQaResponseDto
+
+    @Multipart
+    @POST("api/v1/ocr/extract")
+    suspend fun extractOcrFromImage(
+        @Part image: MultipartBody.Part,
+        @Part("language") language: RequestBody
+    ): OcrExtractResponseDto
 }
 
 object FastApiClientProvider {

@@ -276,6 +276,7 @@ private fun AuthenticatedWorkspace(
                                 initializer {
                                     AnalyzeViewModel(
                                         documentRepository = container.documentRepository,
+                                        documentExtractor = container.documentExtractor,
                                         preferences = container.preferences,
                                         userId = user.id
                                     )

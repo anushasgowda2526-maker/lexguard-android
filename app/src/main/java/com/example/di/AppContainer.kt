@@ -7,6 +7,9 @@ import com.example.data.repository.AuthRepository
 import com.example.data.repository.DocumentRepository
 import com.example.data.repository.LegalAiRepository
 import com.example.data.repository.RoutingLegalAiRepository
+import com.example.domain.util.DocumentTextExtractor
+import com.example.domain.util.HybridOcrEngine
+import com.example.domain.util.OcrEngine
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -17,6 +20,14 @@ class AppContainer(context: Context) {
 
     val preferences: SessionPreferences by lazy {
         SessionPreferences(appContext)
+    }
+
+    val ocrEngine: OcrEngine by lazy {
+        HybridOcrEngine(preferences)
+    }
+
+    val documentExtractor: DocumentTextExtractor by lazy {
+        DocumentTextExtractor(ocrEngine)
     }
 
     val legalAiRepository: LegalAiRepository by lazy {

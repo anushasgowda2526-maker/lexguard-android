@@ -51,13 +51,54 @@ data class PiiMaskingResult(
         get() = aadhaarCount + panCount + phoneCount + emailCount
 }
 
-data class ExtractedDocumentContent(
+enum class ExtractionStatus {
+    IDLE,
+    DETECTING_TYPE,
+    EXTRACTING_DIGITAL_TEXT,
+    RUNNING_OCR,
+    COMPLETED,
+    PARTIAL_SUCCESS,
+    SCANNED_NO_TEXT,
+    EMPTY_DOCUMENT,
+    UNSUPPORTED_FORMAT,
+    CORRUPTED_FILE,
+    SIZE_LIMIT_EXCEEDED,
+    OCR_FAILED
+}
+
+data class ExtractionProgress(
+    val status: ExtractionStatus = ExtractionStatus.IDLE,
+    val currentPage: Int = 0,
+    val totalPages: Int = 0,
+    val ocrPagesProcessed: Int = 0,
+    val message: String = ""
+)
+
+data class OcrResult(
+    val text: String,
+    val averageConfidence: Float? = null,
+    val blockCount: Int = 0,
+    val engineName: String = "ML Kit",
+    val warning: String? = null
+)
+
+data class ExtractionOutcome(
+    val status: ExtractionStatus,
     val fileName: String,
     val fileType: String,
     val pageCount: Int,
-    val text: String,
-    val extractionWarning: String? = null
-)
+    val extractedText: String,
+    val ocrUsed: Boolean = false,
+    val ocrEngineLabel: String? = null,
+    val ocrConfidence: Float? = null,
+    val warnings: List<String> = emptyList(),
+    val pageErrors: List<String> = emptyList(),
+    val errorMessage: String? = null
+) {
+    val isUsableText: Boolean
+        get() = extractedText.isNotBlank() &&
+            (status == ExtractionStatus.COMPLETED || status == ExtractionStatus.PARTIAL_SUCCESS)
+}
 
 data class RiskClause(
     val id: Long = 0L,
