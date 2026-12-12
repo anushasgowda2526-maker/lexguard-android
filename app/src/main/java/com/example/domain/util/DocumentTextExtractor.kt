@@ -13,6 +13,7 @@ import com.example.domain.model.ExtractionProgress
 import com.example.domain.model.ExtractionStatus
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.rendering.ImageType
 import com.tom_roush.pdfbox.rendering.PDFRenderer
 import com.tom_roush.pdfbox.text.PDFTextStripper
@@ -170,7 +171,31 @@ class DocumentTextExtractor(
             PDDocument.load(ByteArrayInputStream(bytes))
         } catch (e: CancellationException) {
             throw e
+        } catch (e: InvalidPasswordException) {
+            Log.w(TAG, "Encrypted/password-protected PDF $fileName", e)
+            return ExtractionOutcome(
+                status = ExtractionStatus.PASSWORD_PROTECTED,
+                fileName = fileName,
+                fileType = "PDF",
+                pageCount = 0,
+                extractedText = "",
+                errorMessage = "This PDF is password-protected or encrypted. Please upload an unlocked copy."
+            )
         } catch (e: Exception) {
+            val msg = e.localizedMessage.orEmpty()
+            val isPasswordError = msg.contains("password", ignoreCase = true) ||
+                msg.contains("encrypted", ignoreCase = true) ||
+                msg.contains("decrypt", ignoreCase = true)
+            if (isPasswordError) {
+                return ExtractionOutcome(
+                    status = ExtractionStatus.PASSWORD_PROTECTED,
+                    fileName = fileName,
+                    fileType = "PDF",
+                    pageCount = 0,
+                    extractedText = "",
+                    errorMessage = "This PDF is password-protected or encrypted. Please upload an unlocked copy."
+                )
+            }
             Log.e(TAG, "PDFBox failed to load PDF $fileName", e)
             return ExtractionOutcome(
                 status = ExtractionStatus.CORRUPTED_FILE,
@@ -178,7 +203,7 @@ class DocumentTextExtractor(
                 fileType = "PDF",
                 pageCount = 0,
                 extractedText = "",
-                errorMessage = "Corrupted or unreadable PDF file: ${e.localizedMessage ?: "Invalid PDF structure"}"
+                errorMessage = "The uploaded PDF appears corrupted or unreadable. Please try a different file."
             )
         }
 
@@ -191,7 +216,7 @@ class DocumentTextExtractor(
                     fileType = "PDF",
                     pageCount = 0,
                     extractedText = "",
-                    errorMessage = "PDF contains 0 pages."
+                    errorMessage = "This PDF contains 0 pages."
                 )
             }
 
@@ -232,11 +257,7 @@ class DocumentTextExtractor(
                 }
 
                 if (isMeaningfulDigitalText(digitalText)) {
-                    pageTexts += if (totalPages > 1) {
-                        "--- Page $pageNum ---\n${normalizeParagraphs(digitalText)}"
-                    } else {
-                        normalizeParagraphs(digitalText)
-                    }
+                    pageTexts += "--- Page $pageNum ---\n${normalizeParagraphs(digitalText)}"
                 } else {
                     // Page appears scanned or image-only -> render & run OCR
                     onProgress(
@@ -266,11 +287,7 @@ class DocumentTextExtractor(
                             }
                             val recognized = res.text.trim()
                             if (recognized.isNotEmpty()) {
-                                pageTexts += if (totalPages > 1) {
-                                    "--- Page $pageNum (OCR) ---\n$recognized"
-                                } else {
-                                    recognized
-                                }
+                                pageTexts += "--- Page $pageNum (OCR) ---\n$recognized"
                             } else {
                                 warnings += "Page $pageNum: OCR found no readable text."
                             }
@@ -370,6 +387,22 @@ class DocumentTextExtractor(
             )
         )
 
+        // Encrypted Office OOXML (.docx) wraps EncryptedPackage inside an OLE2 Compound Binary header
+        val ole2Magic = byteArrayOf(
+            0xD0.toByte(), 0xCF.toByte(), 0x11.toByte(), 0xE0.toByte(),
+            0xA1.toByte(), 0xB1.toByte(), 0x1A.toByte(), 0xE1.toByte()
+        )
+        if (bytes.size >= 8 && bytes.copyOfRange(0, 8).contentEquals(ole2Magic)) {
+            return ExtractionOutcome(
+                status = ExtractionStatus.PASSWORD_PROTECTED,
+                fileName = fileName,
+                fileType = "DOCX",
+                pageCount = 0,
+                extractedText = "",
+                errorMessage = "This DOCX file is password-protected or encrypted. Please upload an unlocked copy."
+            )
+        }
+
         val entries = linkedMapOf<String, ByteArray>()
         try {
             ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
@@ -406,13 +439,37 @@ class DocumentTextExtractor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            val msg = e.localizedMessage.orEmpty()
+            val encryptedZip = msg.contains("encrypt", ignoreCase = true) ||
+                msg.contains("password", ignoreCase = true)
+            if (encryptedZip) {
+                return ExtractionOutcome(
+                    status = ExtractionStatus.PASSWORD_PROTECTED,
+                    fileName = fileName,
+                    fileType = "DOCX",
+                    pageCount = 0,
+                    extractedText = "",
+                    errorMessage = "This DOCX file is password-protected or encrypted. Please upload an unlocked copy."
+                )
+            }
             return ExtractionOutcome(
                 status = ExtractionStatus.CORRUPTED_FILE,
                 fileName = fileName,
                 fileType = "DOCX",
                 pageCount = 0,
                 extractedText = "",
-                errorMessage = "Corrupted DOCX archive: ${e.localizedMessage ?: "Invalid ZIP structure"}"
+                errorMessage = "The uploaded DOCX file appears corrupted or unreadable."
+            )
+        }
+
+        if (entries.containsKey("EncryptedPackage") || entries.containsKey("EncryptionInfo")) {
+            return ExtractionOutcome(
+                status = ExtractionStatus.PASSWORD_PROTECTED,
+                fileName = fileName,
+                fileType = "DOCX",
+                pageCount = 0,
+                extractedText = "",
+                errorMessage = "This DOCX file is password-protected or encrypted. Please upload an unlocked copy."
             )
         }
 

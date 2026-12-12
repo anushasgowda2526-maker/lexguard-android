@@ -1,7 +1,9 @@
 package com.example.ui.components
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,11 +23,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Gavel
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -33,6 +37,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,37 +46,86 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.domain.i18n.AppStrings
 import com.example.domain.model.AppLanguage
 import com.example.domain.model.DocumentAnalysis
 import com.example.domain.model.RiskLevel
-import com.example.ui.theme.CrispBorder
-import com.example.ui.theme.DeepNavy
-import com.example.ui.theme.DeepPurpleText
-import com.example.ui.theme.HighRiskBg
-import com.example.ui.theme.HighRiskBorder
-import com.example.ui.theme.HighRiskRed
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.LavenderBorder
-import com.example.ui.theme.LowRiskBg
-import com.example.ui.theme.LowRiskBorder
-import com.example.ui.theme.LowRiskEmerald
-import com.example.ui.theme.MediumRiskAmber
-import com.example.ui.theme.MediumRiskBg
-import com.example.ui.theme.MediumRiskBorder
-import com.example.ui.theme.PureWhite
-import com.example.ui.theme.SlateMuted
-import com.example.ui.theme.SoftAlabaster
-import com.example.ui.theme.SoftLavender
-import com.example.ui.theme.SubtlePurple
+import com.example.ui.theme.LocalLexGuardColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+@Composable
+fun rememberUserAvatarBitmap(photoPath: String?): ImageBitmap? {
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = photoPath) {
+        value = if (photoPath.isNullOrBlank()) {
+            null
+        } else {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = File(photoPath)
+                    if (file.exists()) {
+                        BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
+                    } else {
+                        null
+                    }
+                }.getOrNull()
+            }
+        }
+    }
+    return bitmap
+}
+
+@Composable
+fun UserProfileAvatar(
+    fullName: String,
+    photoPath: String?,
+    size: Dp = 44.dp,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val avatarBitmap = rememberUserAvatarBitmap(photoPath)
+    val baseMod = modifier
+        .size(size)
+        .clip(CircleShape)
+        .background(MaterialTheme.colorScheme.primaryContainer)
+        .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
+        .let { m -> if (onClick != null) m.clickable(onClick = onClick) else m }
+
+    Box(
+        modifier = baseMod,
+        contentAlignment = Alignment.Center
+    ) {
+        if (avatarBitmap != null) {
+            Image(
+                bitmap = avatarBitmap,
+                contentDescription = "Profile photo of $fullName",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Outlined.Person,
+                contentDescription = "Default profile icon for $fullName",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(size * 0.56f)
+            )
+        }
+    }
+}
 
 @Composable
 fun LexGuardBrandHeader(
@@ -78,6 +133,7 @@ fun LexGuardBrandHeader(
     subtitle: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val semantic = LocalLexGuardColors.current
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically
@@ -86,22 +142,14 @@ fun LexGuardBrandHeader(
             modifier = Modifier
                 .size(40.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(DeepNavy),
+                .background(MaterialTheme.colorScheme.primary),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Rounded.Shield,
+                imageVector = Icons.Outlined.Shield,
                 contentDescription = "LexGuard shield",
-                tint = PureWhite,
+                tint = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.size(22.dp)
-            )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(6.dp)
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(SubtlePurple)
             )
         }
         Spacer(Modifier.width(12.dp))
@@ -115,7 +163,9 @@ fun LexGuardBrandHeader(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = SlateMuted
+                    color = semantic.mutedText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -128,10 +178,11 @@ fun RiskBadge(
     label: String,
     modifier: Modifier = Modifier
 ) {
+    val semantic = LocalLexGuardColors.current
     val (bg, border, text) = when (level) {
-        RiskLevel.HIGH -> Triple(HighRiskBg, HighRiskBorder, HighRiskRed)
-        RiskLevel.MEDIUM -> Triple(MediumRiskBg, MediumRiskBorder, MediumRiskAmber)
-        RiskLevel.LOW -> Triple(LowRiskBg, LowRiskBorder, LowRiskEmerald)
+        RiskLevel.HIGH -> Triple(semantic.highRiskBg, semantic.highRiskBorder, semantic.highRiskFg)
+        RiskLevel.MEDIUM -> Triple(semantic.mediumRiskBg, semantic.mediumRiskBorder, semantic.mediumRiskFg)
+        RiskLevel.LOW -> Triple(semantic.lowRiskBg, semantic.lowRiskBorder, semantic.lowRiskFg)
     }
     Surface(
         modifier = modifier,
@@ -156,9 +207,9 @@ fun SampleAiNoticeBanner(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = SoftLavender,
+        color = MaterialTheme.colorScheme.secondaryContainer,
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, LavenderBorder)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -166,15 +217,15 @@ fun SampleAiNoticeBanner(
         ) {
             Icon(
                 imageVector = Icons.Outlined.Info,
-                contentDescription = "AI configuration notice",
-                tint = DeepPurpleText,
+                contentDescription = "Analysis engine notice",
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(Modifier.width(10.dp))
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodySmall,
-                color = DeepPurpleText
+                color = MaterialTheme.colorScheme.onSecondaryContainer
             )
         }
     }
@@ -188,10 +239,11 @@ fun StatMetricCard(
     accentColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val semantic = LocalLexGuardColors.current
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = PureWhite),
-        border = BorderStroke(1.dp, CrispBorder),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -204,7 +256,7 @@ fun StatMetricCard(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(accentColor.copy(alpha = 0.12f)),
+                        .background(accentColor.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -225,7 +277,7 @@ fun StatMetricCard(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = SlateMuted,
+                color = semantic.mutedText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -253,13 +305,16 @@ fun LanguageSelectorChips(
                     .clip(RoundedCornerShape(10.dp))
                     .clickable { onLanguageSelected(lang) }
                     .testTag("lang_chip_${lang.code}"),
-                color = if (selected) DeepNavy else SoftAlabaster,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                 shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, if (selected) DeepNavy else CrispBorder)
+                border = BorderStroke(
+                    1.dp,
+                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                )
             ) {
                 Text(
                     text = lang.nativeLabel,
-                    color = if (selected) PureWhite else MaterialTheme.colorScheme.onSurface,
+                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                 )
@@ -276,6 +331,8 @@ fun RiskDistributionBar(
     strings: AppStrings,
     modifier: Modifier = Modifier
 ) {
+    val semantic = LocalLexGuardColors.current
+    val emptyBarColor = MaterialTheme.colorScheme.outline
     val total = (highCount + mediumCount + lowCount).coerceAtLeast(1)
     val highFrac = highCount.toFloat() / total
     val medFrac = mediumCount.toFloat() / total
@@ -285,30 +342,30 @@ fun RiskDistributionBar(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(14.dp)
-                .clip(RoundedCornerShape(7.dp))
+                .height(12.dp)
+                .clip(RoundedCornerShape(6.dp))
         ) {
             if (highCount + mediumCount + lowCount == 0) {
                 drawRoundRect(
-                    color = CrispBorder,
+                    color = emptyBarColor,
                     size = size,
-                    cornerRadius = CornerRadius(14f, 14f)
+                    cornerRadius = CornerRadius(12f, 12f)
                 )
             } else {
                 var x = 0f
                 if (highFrac > 0f) {
                     val w = size.width * highFrac
-                    drawRect(color = HighRiskRed, topLeft = Offset(x, 0f), size = Size(w, size.height))
+                    drawRect(color = semantic.highRiskFg, topLeft = Offset(x, 0f), size = Size(w, size.height))
                     x += w
                 }
                 if (medFrac > 0f) {
                     val w = size.width * medFrac
-                    drawRect(color = MediumRiskAmber, topLeft = Offset(x, 0f), size = Size(w, size.height))
+                    drawRect(color = semantic.mediumRiskFg, topLeft = Offset(x, 0f), size = Size(w, size.height))
                     x += w
                 }
                 if (lowFrac > 0f) {
                     val w = (size.width - x).coerceAtLeast(0f)
-                    drawRect(color = LowRiskEmerald, topLeft = Offset(x, 0f), size = Size(w, size.height))
+                    drawRect(color = semantic.lowRiskFg, topLeft = Offset(x, 0f), size = Size(w, size.height))
                 }
             }
         }
@@ -317,15 +374,16 @@ fun RiskDistributionBar(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            LegendDot(color = HighRiskRed, text = "${strings.riskHigh}: $highCount")
-            LegendDot(color = MediumRiskAmber, text = "${strings.riskMedium}: $mediumCount")
-            LegendDot(color = LowRiskEmerald, text = "${strings.riskLow}: $lowCount")
+            LegendDot(color = semantic.highRiskFg, text = "${strings.riskHigh}: $highCount")
+            LegendDot(color = semantic.mediumRiskFg, text = "${strings.riskMedium}: $mediumCount")
+            LegendDot(color = semantic.lowRiskFg, text = "${strings.riskLow}: $lowCount")
         }
     }
 }
 
 @Composable
 private fun LegendDot(color: Color, text: String) {
+    val semantic = LocalLexGuardColors.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
@@ -337,7 +395,7 @@ private fun LegendDot(color: Color, text: String) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
-            color = SlateMuted
+            color = semantic.mutedText
         )
     }
 }
@@ -349,14 +407,15 @@ fun DocumentSummaryCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val semantic = LocalLexGuardColors.current
     val dateStr = SimpleDateFormat("dd MMM, HH:mm", Locale.US).format(Date(document.createdAt))
     Card(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .testTag("doc_card_${document.id}"),
-        colors = CardDefaults.cardColors(containerColor = PureWhite),
-        border = BorderStroke(1.dp, CrispBorder),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -373,14 +432,14 @@ fun DocumentSummaryCard(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(SoftLavender)
-                            .border(1.dp, LavenderBorder, RoundedCornerShape(10.dp)),
+                            .background(MaterialTheme.colorScheme.secondaryContainer)
+                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Description,
+                            imageVector = Icons.Outlined.Description,
                             contentDescription = document.fileType,
-                            tint = SubtlePurple,
+                            tint = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -396,7 +455,7 @@ fun DocumentSummaryCard(
                         Text(
                             text = "${document.fileType} • ${document.pageCount}p • ${document.language.nativeLabel} • $dateStr",
                             style = MaterialTheme.typography.bodySmall,
-                            color = SlateMuted,
+                            color = semantic.mutedText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -425,15 +484,15 @@ fun DocumentSummaryCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 MiniMetaChip(
-                    icon = Icons.Rounded.Gavel,
+                    icon = Icons.Outlined.Gavel,
                     text = "${document.clauses.size} ${strings.tabOverviewClauses}"
                 )
                 MiniMetaChip(
-                    icon = Icons.Rounded.WarningAmber,
+                    icon = Icons.Outlined.WarningAmber,
                     text = "${document.contradictions.size} ${strings.tabContradictions}"
                 )
                 MiniMetaChip(
-                    icon = Icons.Rounded.Shield,
+                    icon = Icons.Outlined.Shield,
                     text = "${document.totalPiiMasked} PII"
                 )
             }
@@ -443,18 +502,19 @@ fun DocumentSummaryCard(
 
 @Composable
 private fun MiniMetaChip(icon: ImageVector, text: String) {
+    val semantic = LocalLexGuardColors.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
             imageVector = icon,
             contentDescription = text,
-            tint = SlateMuted,
+            tint = semantic.mutedText,
             modifier = Modifier.size(14.dp)
         )
         Spacer(Modifier.width(4.dp))
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
-            color = SlateMuted
+            color = semantic.mutedText
         )
     }
 }

@@ -6,7 +6,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.example.di.AppContainer
 import com.example.ui.LexGuardApp
-import com.example.ui.theme.LexGuardTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -14,9 +13,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val container = AppContainer(applicationContext)
         setContent {
-            LexGuardTheme {
-                LexGuardApp(container = container)
-            }
+            LexGuardApp(container = container)
         }
     }
 }

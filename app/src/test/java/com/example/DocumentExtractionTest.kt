@@ -18,6 +18,8 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
+import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import kotlinx.coroutines.test.runTest
@@ -527,6 +529,54 @@ class DocumentExtractionTest {
         } finally {
             bmp.recycle()
         }
+    }
+
+    @Test
+    fun `15_passwordProtectedPdf and encryptedDocx return PASSWORD_PROTECTED`() = runTest {
+        val extractor = DocumentTextExtractor(ocrEngine = FakeOcrEngine())
+
+        val encryptedPdfOut = ByteArrayOutputStream()
+        PDDocument().use { doc ->
+            val page = PDPage(PDRectangle.A4)
+            doc.addPage(page)
+            PDPageContentStream(doc, page).use { cs ->
+                cs.beginText()
+                cs.setFont(PDType1Font.HELVETICA, 12f)
+                cs.newLineAtOffset(50f, 760f)
+                cs.showText("Confidential protected agreement clause.")
+                cs.endText()
+            }
+            val policy = StandardProtectionPolicy("owner123", "user123", AccessPermission())
+            policy.encryptionKeyLength = 128
+            doc.protect(policy)
+            doc.save(encryptedPdfOut)
+        }
+
+        val pdfOutcome = extractor.extractFromBytes(
+            context = context,
+            bytes = encryptedPdfOut.toByteArray(),
+            fileName = "protected.pdf",
+            mimeType = "application/pdf"
+        )
+        assertEquals(ExtractionStatus.PASSWORD_PROTECTED, pdfOutcome.status)
+        assertFalse(pdfOutcome.isUsableText)
+        assertTrue(pdfOutcome.errorMessage.orEmpty().contains("password", ignoreCase = true))
+
+        // OLE2 Compound Binary header indicating an encrypted Office / DOCX container
+        val ole2EncryptedDocx = byteArrayOf(
+            0xD0.toByte(), 0xCF.toByte(), 0x11.toByte(), 0xE0.toByte(),
+            0xA1.toByte(), 0xB1.toByte(), 0x1A.toByte(), 0xE1.toByte(),
+            0x00, 0x00, 0x00, 0x00
+        )
+        val docxOutcome = extractor.extractFromBytes(
+            context = context,
+            bytes = ole2EncryptedDocx,
+            fileName = "protected.docx",
+            mimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        )
+        assertEquals(ExtractionStatus.PASSWORD_PROTECTED, docxOutcome.status)
+        assertFalse(docxOutcome.isUsableText)
+        assertTrue(docxOutcome.errorMessage.orEmpty().contains("password", ignoreCase = true))
     }
 
     private fun buildTextPdf(pagesLines: List<List<String>>): ByteArray {

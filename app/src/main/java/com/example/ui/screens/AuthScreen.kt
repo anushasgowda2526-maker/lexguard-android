@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,15 +60,7 @@ import com.example.domain.i18n.AppStrings
 import com.example.domain.model.AppLanguage
 import com.example.ui.components.LanguageSelectorChips
 import com.example.ui.components.LexGuardBrandHeader
-import com.example.ui.theme.CrispBorder
-import com.example.ui.theme.DeepNavy
-import com.example.ui.theme.HighRiskBg
-import com.example.ui.theme.HighRiskBorder
-import com.example.ui.theme.HighRiskRed
-import com.example.ui.theme.PureWhite
-import com.example.ui.theme.SlateMuted
-import com.example.ui.theme.SoftAlabaster
-import com.example.ui.theme.SubtlePurple
+import com.example.ui.theme.LocalLexGuardColors
 import com.example.ui.viewmodel.AuthViewModel
 
 @Composable
@@ -80,12 +71,13 @@ fun AuthScreen(
     onLanguageSelected: (AppLanguage) -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val semantic = LocalLexGuardColors.current
     var passwordVisible by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(SoftAlabaster)
+            .background(MaterialTheme.colorScheme.background)
             .systemBarsPadding()
             .imePadding(),
         contentAlignment = Alignment.Center
@@ -112,8 +104,8 @@ fun AuthScreen(
                 )
 
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = PureWhite),
-                    border = BorderStroke(1.dp, CrispBorder),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     shape = RoundedCornerShape(20.dp)
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
@@ -132,13 +124,13 @@ fun AuthScreen(
                         Text(
                             text = if (state.isRegisterMode) strings.registerTitle else strings.loginTitle,
                             style = MaterialTheme.typography.headlineMedium,
-                            color = DeepNavy
+                            color = MaterialTheme.colorScheme.primary
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = if (state.isRegisterMode) strings.registerSubtitle else strings.loginSubtitle,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = SlateMuted
+                            color = semantic.mutedText
                         )
 
                         Spacer(Modifier.height(18.dp))
@@ -214,14 +206,14 @@ fun AuthScreen(
                         if (state.errorMessage != null) {
                             Spacer(Modifier.height(12.dp))
                             Surface(
-                                color = HighRiskBg,
+                                color = semantic.highRiskBg,
                                 shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(1.dp, HighRiskBorder),
+                                border = BorderStroke(1.dp, semantic.highRiskBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = state.errorMessage.orEmpty(),
-                                    color = HighRiskRed,
+                                    color = semantic.highRiskFg,
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(12.dp)
                                 )
@@ -234,8 +226,8 @@ fun AuthScreen(
                             onClick = viewModel::submit,
                             enabled = !state.isLoading,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = DeepNavy,
-                                contentColor = PureWhite
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
                             ),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
@@ -246,7 +238,7 @@ fun AuthScreen(
                             if (state.isLoading) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(20.dp),
-                                    color = PureWhite,
+                                    color = MaterialTheme.colorScheme.onPrimary,
                                     strokeWidth = 2.dp
                                 )
                             } else {
@@ -269,7 +261,7 @@ fun AuthScreen(
                             ) {
                                 Text(
                                     text = if (state.isRegisterMode) strings.switchToLogin else strings.switchToRegister,
-                                    color = SubtlePurple,
+                                    color = MaterialTheme.colorScheme.secondary,
                                     style = MaterialTheme.typography.labelLarge
                                 )
                             }

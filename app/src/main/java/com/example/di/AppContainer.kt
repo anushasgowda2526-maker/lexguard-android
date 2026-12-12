@@ -44,7 +44,10 @@ class AppContainer(context: Context) {
     val documentRepository: DocumentRepository by lazy {
         DocumentRepository(
             documentDao = database.documentDao(),
-            legalAiRepository = legalAiRepository
+            obligationDao = database.obligationDao(),
+            legalAiRepository = legalAiRepository,
+            preferences = preferences,
+            filesDir = appContext.filesDir
         )
     }
 }

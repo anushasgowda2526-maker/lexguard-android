@@ -18,7 +18,8 @@ data class UserEntity(
     val organization: String,
     val passwordHash: String,
     val salt: String,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val photoPath: String? = null
 )
 
 @Entity(
@@ -52,7 +53,12 @@ data class DocumentAnalysisEntity(
     val languageCode: String,
     val isSampleAi: Boolean,
     val aiSourceLabel: String,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val analysisStatus: String = "ANALYZED",
+    val documentType: String = "Legal Agreement",
+    val isValidLegalDocument: Boolean = true,
+    val errorMessage: String? = null,
+    val storedFilePath: String? = null
 )
 
 @Entity(
@@ -77,7 +83,9 @@ data class RiskClauseEntity(
     val explanation: String,
     val recommendation: String,
     val startOffset: Int,
-    val endOffset: Int
+    val endOffset: Int,
+    val pageNumber: Int? = null,
+    val sectionRef: String? = null
 )
 
 @Entity(
@@ -120,6 +128,43 @@ data class QaMessageEntity(
     val isUserMessage: Boolean,
     val languageCode: String,
     val isSampleNotice: Boolean,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "legal_obligations",
+    foreignKeys = [
+        ForeignKey(
+            entity = UserEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["userId"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = DocumentAnalysisEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["documentId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [
+        Index(value = ["userId"]),
+        Index(value = ["documentId"])
+    ]
+)
+data class LegalObligationEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val userId: Long,
+    val documentId: Long?,
+    val documentName: String,
+    val obligationType: String,
+    val title: String,
+    val description: String,
+    val dueDateText: String,
+    val dueTimestamp: Long,
+    val reminderEnabled: Boolean,
+    val reminderDaysBefore: Int,
+    val isCompleted: Boolean,
     val createdAt: Long = System.currentTimeMillis()
 )
 

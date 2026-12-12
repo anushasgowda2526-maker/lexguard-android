@@ -4,7 +4,6 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -16,111 +15,129 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.PictureAsPdf
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.i18n.AppStrings
+import com.example.domain.i18n.LocalizedStrings
 import com.example.domain.model.AppLanguage
-import com.example.domain.model.Contradiction
-import com.example.domain.model.DocumentAnalysis
-import com.example.domain.model.QaMessage
 import com.example.domain.model.RiskClause
 import com.example.domain.model.RiskLevel
 import com.example.domain.model.UiState
+import com.example.domain.util.TranslatedAnalysisReport
+import com.example.domain.util.VerifiedPdfReport
 import com.example.ui.components.RiskBadge
-import com.example.ui.components.SampleAiNoticeBanner
-import com.example.ui.theme.CrispBorder
-import com.example.ui.theme.DeepNavy
-import com.example.ui.theme.DeepPurpleText
-import com.example.ui.theme.HighRiskBg
-import com.example.ui.theme.HighRiskBorder
-import com.example.ui.theme.HighRiskRed
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.LavenderBorder
-import com.example.ui.theme.LowRiskBg
-import com.example.ui.theme.LowRiskEmerald
-import com.example.ui.theme.MediumRiskAmber
-import com.example.ui.theme.MediumRiskBg
-import com.example.ui.theme.PureWhite
-import com.example.ui.theme.SlateBody
-import com.example.ui.theme.SlateMuted
-import com.example.ui.theme.SoftAlabaster
-import com.example.ui.theme.SoftLavender
-import com.example.ui.theme.SubtlePurple
+import com.example.ui.theme.LocalLexGuardColors
+import com.example.ui.theme.rememberReportFontFamily
 import com.example.ui.viewmodel.DocumentDetailViewModel
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DocumentDetailScreen(
     viewModel: DocumentDetailViewModel,
     strings: AppStrings,
-    activeLanguage: AppLanguage,
+    onAskAboutDocument: (Long) -> Unit,
     onBack: () -> Unit
 ) {
     val docState by viewModel.documentState.collectAsStateWithLifecycle()
     val actionState by viewModel.actionState.collectAsStateWithLifecycle()
+    val reportLanguage by viewModel.reportLanguage.collectAsStateWithLifecycle()
+    val translatedReport by viewModel.translatedReport.collectAsStateWithLifecycle()
+
+    val reportStrings = remember(reportLanguage) { LocalizedStrings.get(reportLanguage) }
+    val reportFontFamily = rememberReportFontFamily(reportLanguage)
+    val baseTypography = MaterialTheme.typography
+    val reportTypography = remember(baseTypography, reportFontFamily) {
+        baseTypography.withReportFontFamily(reportFontFamily)
+    }
+
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val coroutineScope = rememberCoroutineScope()
+    val semantic = LocalLexGuardColors.current
+
+    var showFullReport by rememberSaveable { mutableStateOf(false) }
+    var fullReportTab by rememberSaveable { mutableIntStateOf(0) }
 
     val createPdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf")
     ) { uri ->
-        uri?.let { viewModel.exportPdfToUri(context, it) }
+        uri?.let { viewModel.savePendingPdfToUri(context, it) }
+    }
+
+    // Launch SAF file creation ONLY after the A4 PDF has been generated & verified
+    LaunchedEffect(actionState.pendingDownloadFileName) {
+        val verifiedFileName = actionState.pendingDownloadFileName
+        if (verifiedFileName != null) {
+            createPdfLauncher.launch(verifiedFileName)
+            viewModel.consumePendingDownload()
+        }
     }
 
     LaunchedEffect(actionState.feedbackMessage) {
@@ -139,187 +156,347 @@ fun DocumentDetailScreen(
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(shareIntent, strings.sharePdfButton))
+            context.startActivity(Intent.createChooser(shareIntent, reportStrings.sharePdfButton))
             viewModel.consumeShareUri()
         }
     }
 
     val loadedDoc = (docState as? UiState.Success)?.data
+    val activeReport = translatedReport
 
-    Scaffold(
-        containerColor = SoftAlabaster,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = PureWhite,
-                    titleContentColor = DeepNavy
-                ),
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("detail_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Navigate back",
-                            tint = DeepNavy
-                        )
-                    }
-                },
-                title = {
-                    Column {
-                        Text(
-                            text = loadedDoc?.fileName ?: "Document",
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (loadedDoc != null) {
+    MaterialTheme(
+        colorScheme = MaterialTheme.colorScheme,
+        typography = reportTypography,
+        shapes = MaterialTheme.shapes
+    ) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = MaterialTheme.colorScheme.primary
+                    ),
+                    navigationIcon = {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.testTag("detail_back_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = "Navigate back",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    },
+                    title = {
+                        Column {
                             Text(
-                                text = "${loadedDoc.fileType} • ${loadedDoc.pageCount}p • ${loadedDoc.riskScore}/100",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = SlateMuted
+                                text = loadedDoc?.fileName ?: reportStrings.analysisReportTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
+                            if (loadedDoc != null) {
+                                val scoreLabel = if (loadedDoc.riskScore >= 0) {
+                                    "${loadedDoc.riskScore}/100"
+                                } else {
+                                    com.example.domain.util.LegalDocumentValidator.UNABLE_TO_DETERMINE
+                                }
+                                Text(
+                                    text = "${loadedDoc.fileType} • ${loadedDoc.pageCount} ${reportStrings.pdfPagesUnit} • $scoreLabel",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = semantic.mutedText
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        if (loadedDoc != null) {
+                            IconButton(
+                                onClick = { onAskAboutDocument(loadedDoc.id) },
+                                modifier = Modifier.testTag("detail_ask_lexguard_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Forum,
+                                    contentDescription = reportStrings.navAskLexGuard,
+                                    tint = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+                            IconButton(
+                                onClick = { viewModel.requestVerifiedPdfDownload(context) },
+                                enabled = !actionState.isExportingPdf,
+                                modifier = Modifier.testTag("detail_save_pdf_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.PictureAsPdf,
+                                    contentDescription = reportStrings.downloadPdfReportButton,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            IconButton(
+                                onClick = { viewModel.prepareSharePdf(context) },
+                                enabled = !actionState.isExportingPdf,
+                                modifier = Modifier.testTag("detail_share_pdf_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Share,
+                                    contentDescription = reportStrings.sharePdfButton,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
-                },
-                actions = {
-                    if (loadedDoc != null) {
-                        IconButton(
-                            onClick = {
-                                val baseName = loadedDoc.fileName.substringBeforeLast('.')
-                                createPdfLauncher.launch("${baseName}_LexGuard_Report.pdf")
-                            },
-                            enabled = !actionState.isExportingPdf,
-                            modifier = Modifier.testTag("detail_save_pdf_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PictureAsPdf,
-                                contentDescription = strings.exportPdfButton,
-                                tint = DeepNavy
+                )
+            }
+        ) { innerPadding ->
+            when (val state = docState) {
+                UiState.Idle, UiState.Loading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+
+                is UiState.Error -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = state.message,
+                            color = semantic.highRiskFg,
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                    }
+                }
+
+                is UiState.Success -> {
+                    val doc = state.data
+                    val report = activeReport ?: return@Scaffold
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
+                        // Clearly visible 4-language selector bar above both Simple and Full report views
+                        ReportLanguageSelectorBar(
+                            selectedLanguage = reportLanguage,
+                            label = reportStrings.reportLanguageLabel,
+                            onSelectLanguage = viewModel::selectReportLanguage
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+                        if (!showFullReport) {
+                            SimpleAnalysisReportView(
+                                report = report,
+                                strings = reportStrings,
+                                isVerifyingPdf = actionState.isVerifyingPdf,
+                                verifiedPdf = actionState.verifiedPdf?.takeIf { it.language == reportLanguage },
+                                pdfVerificationError = actionState.pdfVerificationError,
+                                onFindingClicked = { viewModel.selectClause(it) },
+                                onDownloadPdfClicked = { viewModel.requestVerifiedPdfDownload(context) },
+                                onViewFullReport = { showFullReport = true },
+                                onAskLexGuard = { onAskAboutDocument(doc.id) },
+                                modifier = Modifier.weight(1f)
                             )
-                        }
-                        IconButton(
-                            onClick = { viewModel.prepareSharePdf(context) },
-                            enabled = !actionState.isExportingPdf,
-                            modifier = Modifier.testTag("detail_share_pdf_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Share,
-                                contentDescription = strings.sharePdfButton,
-                                tint = SubtlePurple
-                            )
+                        } else {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = reportStrings.fullAnalysisReportTitle,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            TextButton(
+                                                onClick = { viewModel.requestVerifiedPdfDownload(context) },
+                                                enabled = !actionState.isExportingPdf,
+                                                modifier = Modifier.testTag("full_report_download_pdf_button")
+                                            ) {
+                                                Icon(
+                                                    Icons.Outlined.Download,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(Modifier.width(4.dp))
+                                                Text(reportStrings.exportPdfButton)
+                                            }
+                                            TextButton(
+                                                onClick = { showFullReport = false },
+                                                modifier = Modifier.testTag("detail_back_to_simple_button")
+                                            ) {
+                                                Text(reportStrings.simpleSummaryButton)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                TabRow(
+                                    selectedTabIndex = fullReportTab,
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    contentColor = MaterialTheme.colorScheme.primary,
+                                    indicator = { tabPositions ->
+                                        TabRowDefaults.SecondaryIndicator(
+                                            modifier = Modifier.tabIndicatorOffset(tabPositions[fullReportTab]),
+                                            color = MaterialTheme.colorScheme.secondary
+                                        )
+                                    }
+                                ) {
+                                    Tab(
+                                        selected = fullReportTab == 0,
+                                        onClick = { fullReportTab = 0 },
+                                        text = { Text("${reportStrings.tabOverviewClauses} (${doc.clauses.size})", maxLines = 1) },
+                                        modifier = Modifier.testTag("detail_tab_clauses")
+                                    )
+                                    Tab(
+                                        selected = fullReportTab == 1,
+                                        onClick = { fullReportTab = 1 },
+                                        text = { Text("${reportStrings.tabContradictions} (${doc.contradictions.size})", maxLines = 1) },
+                                        modifier = Modifier.testTag("detail_tab_contradictions")
+                                    )
+                                    Tab(
+                                        selected = fullReportTab == 2,
+                                        onClick = { fullReportTab = 2 },
+                                        text = { Text("${reportStrings.tabPiiMasking} (${doc.totalPiiMasked})", maxLines = 1) },
+                                        modifier = Modifier.testTag("detail_tab_pii")
+                                    )
+                                }
+
+                                when (fullReportTab) {
+                                    0 -> FullClausesReportTab(
+                                        doc = doc,
+                                        report = report,
+                                        strings = reportStrings,
+                                        onInspectClause = { viewModel.selectClause(it) }
+                                    )
+                                    1 -> ContradictionsTab(report = report, strings = reportStrings)
+                                    2 -> PiiMaskingTab(
+                                        doc = doc,
+                                        strings = reportStrings,
+                                        showOriginal = actionState.showUnmaskedText,
+                                        onToggleOriginal = viewModel::toggleShowUnmasked
+                                    )
+                                }
+                            }
                         }
                     }
                 }
+            }
+        }
+
+        // Smart Risk Explanation Modal using translated finding + original contract excerpt
+        val inspectedClause = actionState.selectedClause
+        val inspectedFinding = remember(inspectedClause, activeReport) {
+            inspectedClause?.let { target ->
+                activeReport?.findings?.firstOrNull { it.sourceClause == target }
+                    ?: activeReport?.findings?.firstOrNull {
+                        it.sourceClause.clauseTitle == target.clauseTitle &&
+                            it.sourceClause.startOffset == target.startOffset
+                    }
+            }
+        }
+        if (inspectedFinding != null) {
+            SmartRiskExplanationDialog(
+                finding = inspectedFinding,
+                strings = reportStrings,
+                onCopyAlternative = { wording ->
+                    clipboard.setText(AnnotatedString(wording))
+                    viewModel.selectClause(null)
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar(reportStrings.copiedWordingMessage)
+                    }
+                },
+                onDismiss = { viewModel.selectClause(null) }
             )
         }
-    ) { innerPadding ->
-        when (val state = docState) {
-            UiState.Idle, UiState.Loading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = DeepNavy)
-                }
-            }
+    }
+}
 
-            is UiState.Error -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = state.message,
-                        color = HighRiskRed,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                }
+@Composable
+private fun ReportLanguageSelectorBar(
+    selectedLanguage: AppLanguage,
+    label: String,
+    onSelectLanguage: (AppLanguage) -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("detail_language_selector")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Translate,
+                    contentDescription = label,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
-
-            is UiState.Success -> {
-                val doc = state.data
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                ) {
-                    TabRow(
-                        selectedTabIndex = selectedTab,
-                        containerColor = PureWhite,
-                        contentColor = DeepNavy,
-                        indicator = { tabPositions ->
-                            TabRowDefaults.SecondaryIndicator(
-                                modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                                color = SubtlePurple
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AppLanguage.entries.forEach { lang ->
+                    val isSelected = lang == selectedLanguage
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { onSelectLanguage(lang) },
+                        label = {
+                            Text(
+                                text = lang.nativeLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1
                             )
-                        }
-                    ) {
-                        Tab(
-                            selected = selectedTab == 0,
-                            onClick = { selectedTab = 0 },
-                            text = { Text("${strings.tabOverviewClauses} (${doc.clauses.size})") },
-                            modifier = Modifier.testTag("detail_tab_clauses")
-                        )
-                        Tab(
-                            selected = selectedTab == 1,
-                            onClick = { selectedTab = 1 },
-                            text = { Text("${strings.tabContradictions} (${doc.contradictions.size})") },
-                            modifier = Modifier.testTag("detail_tab_contradictions")
-                        )
-                        Tab(
-                            selected = selectedTab == 2,
-                            onClick = { selectedTab = 2 },
-                            text = { Text("${strings.tabPiiMasking} (${doc.totalPiiMasked})") },
-                            modifier = Modifier.testTag("detail_tab_pii")
-                        )
-                        Tab(
-                            selected = selectedTab == 3,
-                            onClick = { selectedTab = 3 },
-                            text = { Text(strings.tabDocumentQa) },
-                            modifier = Modifier.testTag("detail_tab_qa")
-                        )
-                    }
-
-                    when (selectedTab) {
-                        0 -> ClausesOverviewTab(
-                            doc = doc,
-                            strings = strings,
-                            selectedClause = actionState.selectedClause,
-                            onSelectClause = viewModel::selectClause
-                        )
-
-                        1 -> ContradictionsTab(
-                            doc = doc,
-                            strings = strings
-                        )
-
-                        2 -> PiiMaskingTab(
-                            doc = doc,
-                            strings = strings,
-                            showOriginal = actionState.showUnmaskedText,
-                            onToggleOriginal = viewModel::toggleShowUnmasked
-                        )
-
-                        3 -> DocumentQaTab(
-                            doc = doc,
-                            strings = strings,
-                            draft = actionState.questionDraft,
-                            isSending = actionState.isAskingQuestion,
-                            activeLanguage = activeLanguage,
-                            onDraftChanged = viewModel::onQuestionDraftChanged,
-                            onSend = { overrideQ ->
-                                viewModel.askQuestion(activeLanguage, overrideQ)
-                            }
-                        )
-                    }
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isSelected,
+                            borderColor = MaterialTheme.colorScheme.outline,
+                            selectedBorderColor = MaterialTheme.colorScheme.primary
+                        ),
+                        modifier = Modifier.testTag("report_lang_${lang.code}")
+                    )
                 }
             }
         }
@@ -327,165 +504,56 @@ fun DocumentDetailScreen(
 }
 
 @Composable
-private fun ClausesOverviewTab(
-    doc: DocumentAnalysis,
+private fun SimpleAnalysisReportView(
+    report: TranslatedAnalysisReport,
     strings: AppStrings,
-    selectedClause: RiskClause?,
-    onSelectClause: (RiskClause?) -> Unit
+    isVerifyingPdf: Boolean,
+    verifiedPdf: VerifiedPdfReport?,
+    pdfVerificationError: String?,
+    onFindingClicked: (RiskClause) -> Unit,
+    onDownloadPdfClicked: () -> Unit,
+    onViewFullReport: () -> Unit,
+    onAskLexGuard: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val activeText = if (doc.piiMaskingEnabled) doc.maskedText else doc.originalText
-    val highlightedText = remember(activeText, doc.clauses) {
-        buildAnnotatedString {
-            append(activeText)
-            doc.clauses.forEach { clause ->
-                val start = clause.startOffset.coerceIn(0, activeText.length)
-                val end = clause.endOffset.coerceIn(start, activeText.length)
-                if (end > start) {
-                    val bg = when (clause.riskLevel) {
-                        RiskLevel.HIGH -> HighRiskBg
-                        RiskLevel.MEDIUM -> MediumRiskBg
-                        RiskLevel.LOW -> LowRiskBg
-                    }
-                    val fg = when (clause.riskLevel) {
-                        RiskLevel.HIGH -> HighRiskRed
-                        RiskLevel.MEDIUM -> MediumRiskAmber
-                        RiskLevel.LOW -> LowRiskEmerald
-                    }
-                    addStyle(
-                        style = SpanStyle(
-                            background = bg,
-                            color = fg,
-                            fontWeight = FontWeight.SemiBold,
-                            textDecoration = TextDecoration.Underline
-                        ),
-                        start = start,
-                        end = end
-                    )
-                }
-            }
-        }
+    val semantic = LocalLexGuardColors.current
+
+    val importantFindings = remember(report.findings) {
+        report.findings
+            .sortedWith(
+                compareByDescending<com.example.domain.util.TranslatedRiskFinding> { it.sourceClause.riskLevel.weight }
+                    .thenBy { it.sourceClause.startOffset }
+            )
+            .distinctBy { "${it.sourceClause.category}_${it.sourceClause.clauseTitle}" }
+            .take(5)
+    }
+
+    val importantMissing = remember(report.missingClauses) {
+        report.missingClauses
+            .filter { it.source.importance != RiskLevel.LOW }
+            .take(4)
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("simple_report_list"),
         contentPadding = PaddingValues(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        if (doc.isSampleAi) {
-            item {
-                SampleAiNoticeBanner(
-                    message = strings.sampleAiNoticeBanner,
-                    modifier = Modifier.widthIn(max = 840.dp)
-                )
-            }
-        }
-
-        // Risk Score & Executive Summary Card
+        // A. Overall Risk Score
         item {
-            Card(
-                modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = PureWhite),
-                border = BorderStroke(1.dp, CrispBorder),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = strings.overallRiskScoreLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = SlateMuted
-                            )
-                            Text(
-                                text = "${doc.riskScore} / 100",
-                                style = MaterialTheme.typography.displaySmall,
-                                fontFamily = JetBrainsMonoFontFamily,
-                                color = DeepNavy
-                            )
-                        }
-                        RiskBadge(
-                            level = doc.overallRiskLevel,
-                            label = strings.riskLabel(doc.overallRiskLevel)
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = strings.executiveSummaryTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = DeepNavy
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = doc.summary,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = SlateBody
-                    )
-                }
-            }
-        }
-
-        // Risky Clause Highlighted Document Viewer
-        item {
-            Card(
-                modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = PureWhite),
-                border = BorderStroke(1.dp, CrispBorder),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = strings.highlightedDocumentTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = DeepNavy
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Surface(
-                        color = SoftAlabaster,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, CrispBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = highlightedText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = SlateBody,
-                            modifier = Modifier.padding(14.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        // Flagged Clauses List
-        item {
-            Text(
-                text = strings.riskyClausesTitle,
-                style = MaterialTheme.typography.titleLarge,
-                color = DeepNavy,
-                modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()
-            )
-        }
-
-        items(doc.clauses) { clause ->
-            val isSelected = selectedClause?.clauseTitle == clause.clauseTitle
             Card(
                 modifier = Modifier
                     .widthIn(max = 840.dp)
                     .fillMaxWidth()
-                    .clickable { onSelectClause(if (isSelected) null else clause) },
-                colors = CardDefaults.cardColors(containerColor = PureWhite),
-                border = BorderStroke(
-                    width = if (isSelected) 1.5.dp else 1.dp,
-                    color = if (isSelected) SubtlePurple else CrispBorder
-                ),
+                    .testTag("simple_report_risk_card"),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -493,382 +561,225 @@ private fun ClausesOverviewTab(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = clause.clauseTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = DeepNavy
+                                text = strings.overallRiskScoreLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = semantic.mutedText
                             )
                             Text(
-                                text = clause.category,
+                                text = if (report.riskScore >= 0) {
+                                    "${report.riskScore} / 100"
+                                } else {
+                                    report.localizedRiskLevelLabel
+                                },
+                                style = if (report.riskScore >= 0) {
+                                    MaterialTheme.typography.displaySmall
+                                } else {
+                                    MaterialTheme.typography.headlineSmall
+                                },
+                                fontFamily = JetBrainsMonoFontFamily,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = report.localizedDocumentCategory,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = SubtlePurple
+                                color = MaterialTheme.colorScheme.secondary
                             )
                         }
                         Spacer(Modifier.width(8.dp))
                         RiskBadge(
-                            level = clause.riskLevel,
-                            label = strings.riskLabel(clause.riskLevel)
+                            level = report.overallRiskLevel,
+                            label = report.localizedRiskLevelLabel
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Surface(
-                        color = SoftAlabaster,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "\"${clause.clauseExcerpt}\"",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = SlateMuted,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
                     Text(
-                        text = clause.explanation,
+                        text = report.localizedScoreExplanation,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = SlateBody
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Surface(
-                        color = SoftLavender,
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, LavenderBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "${strings.recommendationLabel}: ${clause.recommendation}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = DeepPurpleText,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ContradictionsTab(
-    doc: DocumentAnalysis,
-    strings: AppStrings
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (doc.isSampleAi) {
-            item {
-                SampleAiNoticeBanner(
-                    message = strings.sampleAiNoticeBanner,
-                    modifier = Modifier.widthIn(max = 840.dp)
-                )
-            }
-        }
-
-        if (doc.contradictions.isEmpty()) {
-            item {
-                Card(
-                    modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = PureWhite),
-                    border = BorderStroke(1.dp, CrispBorder),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = strings.noContradictionsTitle,
-                            tint = LowRiskEmerald,
-                            modifier = Modifier.size(44.dp)
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            text = strings.noContradictionsTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = DeepNavy
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = strings.noContradictionsDesc,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = SlateMuted
-                        )
-                    }
-                }
-            }
-        } else {
-            items(doc.contradictions) { conflict ->
-                ContradictionCard(conflict = conflict, strings = strings)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ContradictionCard(conflict: Contradiction, strings: AppStrings) {
-    Card(
-        modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = PureWhite),
-        border = BorderStroke(1.dp, HighRiskBorder),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.WarningAmber,
-                        contentDescription = strings.contradictionsFoundTitle,
-                        tint = HighRiskRed,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = strings.contradictionsFoundTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = DeepNavy
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                RiskBadge(
-                    level = conflict.severity,
-                    label = strings.riskLabel(conflict.severity)
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = conflict.description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = SlateBody
-            )
-            Spacer(Modifier.height(10.dp))
-            Surface(
-                color = SoftAlabaster,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, CrispBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(10.dp)) {
-                    Text(strings.clauseALabel, style = MaterialTheme.typography.labelSmall, color = DeepNavy)
-                    Text(conflict.clauseA, style = MaterialTheme.typography.bodySmall, color = SlateBody)
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Surface(
-                color = HighRiskBg,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, HighRiskBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(10.dp)) {
-                    Text(strings.clauseBLabel, style = MaterialTheme.typography.labelSmall, color = HighRiskRed)
-                    Text(conflict.clauseB, style = MaterialTheme.typography.bodySmall, color = SlateBody)
-                }
             }
         }
-    }
-}
 
-@Composable
-private fun PiiMaskingTab(
-    doc: DocumentAnalysis,
-    strings: AppStrings,
-    showOriginal: Boolean,
-    onToggleOriginal: (Boolean) -> Unit
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+        // B. Prominent Verified PDF Export Card
         item {
             Card(
-                modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = PureWhite),
-                border = BorderStroke(1.dp, CrispBorder),
+                modifier = Modifier
+                    .widthIn(max = 840.dp)
+                    .fillMaxWidth()
+                    .testTag("pdf_export_card"),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Shield,
-                            contentDescription = strings.piiAuditTitle,
-                            tint = SubtlePurple
-                        )
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = onDownloadPdfClicked,
+                        enabled = !isVerifyingPdf,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("detail_download_pdf_button")
+                    ) {
+                        Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = strings.piiAuditTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = DeepNavy
+                            text = if (isVerifyingPdf) strings.verifyingPdfLabel else strings.downloadPdfReportButton,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        PiiAuditStat(strings.aadhaarLabel, doc.aadhaarCount, Modifier.weight(1f))
-                        PiiAuditStat(strings.panLabel, doc.panCount, Modifier.weight(1f))
-                        PiiAuditStat(strings.phoneLabel, doc.phoneCount, Modifier.weight(1f))
-                        PiiAuditStat(strings.emailShortLabel, doc.emailCount, Modifier.weight(1f))
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = strings.showOriginalToggle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = DeepNavy
-                        )
-                        Switch(
-                            checked = showOriginal,
-                            onCheckedChange = onToggleOriginal,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = PureWhite,
-                                checkedTrackColor = SubtlePurple
-                            ),
-                            modifier = Modifier.testTag("pii_show_original_switch")
+
+                    if (isVerifyingPdf) {
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = MaterialTheme.colorScheme.secondary
                         )
                     }
-                }
-            }
-        }
 
-        item {
-            Card(
-                modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = PureWhite),
-                border = BorderStroke(1.dp, CrispBorder),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Text(
-                    text = if (showOriginal) doc.originalText else doc.maskedText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = JetBrainsMonoFontFamily,
-                    color = SlateBody,
-                    modifier = Modifier.padding(16.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PiiAuditStat(label: String, count: Int, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        color = SoftLavender,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, LavenderBorder)
-    ) {
-        Column(
-            modifier = Modifier.padding(vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.titleMedium,
-                fontFamily = JetBrainsMonoFontFamily,
-                color = DeepPurpleText
-            )
-            Text(label, style = MaterialTheme.typography.labelSmall, color = SlateMuted)
-        }
-    }
-}
-
-@Composable
-private fun DocumentQaTab(
-    doc: DocumentAnalysis,
-    strings: AppStrings,
-    draft: String,
-    isSending: Boolean,
-    activeLanguage: AppLanguage,
-    onDraftChanged: (String) -> Unit,
-    onSend: (String?) -> Unit
-) {
-    val quickPrompts = remember(activeLanguage) {
-        when (activeLanguage) {
-            AppLanguage.EN -> listOf("What is the termination notice?", "Is liability capped?", "Which court has jurisdiction?")
-            AppLanguage.KN -> listOf("ಒಪ್ಪಂದ ರದ್ದತಿ ನೋಟಿಸ್ ಅವಧಿ ಎಷ್ಟು?", "ಹೊಣೆಗಾರಿಕೆ ಮಿತಿ ಇದೆಯೇ?", "ನ್ಯಾಯವ್ಯಾಪ್ತಿ ಯಾವುದು?")
-            AppLanguage.HI -> listOf("समाप्ति नोटिस अवधि क्या है?", "क्या देयता सीमित है?", "अधिकार क्षेत्र क्या है?")
-            AppLanguage.TE -> listOf("రద్దు నోటీసు వ్యవధి ఎంత?", "బాధ్యత పరిమితి ఉందా?", "కోర్టు అధికార పరిధి ఏమిటి?")
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding()
-    ) {
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            item {
-                SampleAiNoticeBanner(
-                    message = strings.sampleAiNoticeBanner,
-                    modifier = Modifier.widthIn(max = 840.dp)
-                )
-            }
-
-            item {
-                Row(
-                    modifier = Modifier
-                        .widthIn(max = 840.dp)
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    quickPrompts.forEach { prompt ->
-                        AssistChip(
-                            onClick = { onSend(prompt) },
-                            label = { Text(prompt, style = MaterialTheme.typography.labelSmall) }
-                        )
-                    }
-                }
-            }
-
-            items(doc.qaMessages, key = { it.id }) { msg ->
-                QaMessageBubble(message = msg)
-            }
-
-            if (isSending) {
-                item {
-                    Row(
-                        modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Start
-                    ) {
+                    if (verifiedPdf != null) {
                         Surface(
-                            color = SoftLavender,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, LavenderBorder)
+                            color = semantic.lowRiskBg,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, semantic.lowRiskBorder),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("pdf_verified_badge")
                         ) {
                             Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                    color = SubtlePurple
+                                Icon(
+                                    imageVector = Icons.Outlined.Verified,
+                                    contentDescription = strings.pdfVerifiedBadge,
+                                    tint = semantic.lowRiskFg,
+                                    modifier = Modifier.size(18.dp)
                                 )
-                                Spacer(Modifier.width(8.dp))
-                                Text("Analyzing contract...", style = MaterialTheme.typography.bodySmall, color = DeepPurpleText)
+                                Column {
+                                    Text(
+                                        text = strings.pdfVerifiedBadge,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = semantic.lowRiskFg
+                                    )
+                                    Text(
+                                        text = "${verifiedPdf.pageCount} ${strings.pdfPagesUnit} • ${verifiedPdf.language.nativeLabel} • A4",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (pdfVerificationError != null) {
+                        Text(
+                            text = pdfVerificationError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = semantic.highRiskFg
+                        )
+                    }
+                }
+            }
+        }
+
+        // C. Important Risk Findings
+        item {
+            Card(
+                modifier = Modifier
+                    .widthIn(max = 840.dp)
+                    .fillMaxWidth()
+                    .testTag("simple_report_findings_card"),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = strings.importantFindingsTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    if (importantFindings.isEmpty()) {
+                        Text(
+                            text = strings.noRiskyFindingsDesc,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = semantic.mutedText
+                        )
+                    } else {
+                        Text(
+                            text = strings.tapFindingHint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = semantic.mutedText
+                        )
+                        importantFindings.forEachIndexed { idx, finding ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onFindingClicked(finding.sourceClause) }
+                                    .testTag("simple_finding_item_$idx")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = finding.localizedTitle,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                            RiskBadge(
+                                                level = finding.sourceClause.riskLevel,
+                                                label = finding.localizedRiskLabel
+                                            )
+                                        }
+                                        if (!finding.pageReference.isNullOrBlank()) {
+                                            Text(
+                                                text = finding.pageReference,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.secondary,
+                                                modifier = Modifier.testTag("simple_finding_page_ref_$idx")
+                                            )
+                                        }
+                                        Text(
+                                            text = finding.simpleMeaning,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${strings.originalClauseLabel}: \"${finding.originalExcerpt}\"",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = semantic.mutedText,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                        contentDescription = strings.simpleMeaningLabel,
+                                        tint = semantic.mutedText
+                                    )
+                                }
                             }
                         }
                     }
@@ -876,66 +787,264 @@ private fun DocumentQaTab(
             }
         }
 
-        Surface(
-            color = PureWhite,
-            border = BorderStroke(1.dp, CrispBorder),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        // D. Important Contradictions (shown prominently when detected)
+        if (report.contradictions.isNotEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .widthIn(max = 840.dp)
+                        .fillMaxWidth()
+                        .testTag("simple_report_contradictions_card"),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, semantic.highRiskBorder),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.WarningAmber,
+                                contentDescription = strings.contradictionsFoundTitle,
+                                tint = semantic.highRiskFg,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "${strings.contradictionsFoundTitle} (${report.contradictions.size})",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        report.contradictions.forEachIndexed { idx, conflict ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = conflict.localizedDescription,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    RiskBadge(
+                                        level = conflict.source.severity,
+                                        label = conflict.localizedSeverityLabel
+                                    )
+                                }
+                                Text(
+                                    text = "${strings.clauseALabel}: \"${conflict.originalClauseA}\"",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = semantic.mutedText,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${strings.clauseBLabel}: \"${conflict.originalClauseB}\"",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = semantic.highRiskFg,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (idx < report.contradictions.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // E. Practical Recommendations
+        item {
+            Card(
+                modifier = Modifier
+                    .widthIn(max = 840.dp)
+                    .fillMaxWidth()
+                    .testTag("simple_report_checklist_card"),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = strings.practicalRecommendationsTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    report.practicalRecommendations.forEach { step ->
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.TaskAlt,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(18.dp).padding(top = 2.dp)
+                            )
+                            Text(
+                                text = step,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // F. Missing Clauses
+        item {
+            Card(
+                modifier = Modifier
+                    .widthIn(max = 840.dp)
+                    .fillMaxWidth()
+                    .testTag("simple_report_missing_card"),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = strings.missingClausesTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    if (importantMissing.isEmpty()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = strings.missingClausesTitle,
+                                tint = semantic.lowRiskFg,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = strings.essentialClausesCoveredDesc,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        importantMissing.forEachIndexed { idx, missing ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = missing.localizedTitle,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    RiskBadge(
+                                        level = missing.source.importance,
+                                        label = missing.localizedImportanceLabel
+                                    )
+                                }
+                                Text(
+                                    text = "${missing.localizedProblem} ${missing.localizedWhyItMatters}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (idx < importantMissing.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // G. Document Summary
+        item {
+            Card(
+                modifier = Modifier
+                    .widthIn(max = 840.dp)
+                    .fillMaxWidth()
+                    .testTag("simple_report_summary_card"),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = strings.documentSummaryTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = report.localizedSummary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        // H. Secondary Actions: Ask LexGuard & View Full Report
+        item {
             Row(
                 modifier = Modifier
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .widthIn(max = 840.dp)
                     .fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = onDraftChanged,
-                    placeholder = { Text(strings.askDocumentPlaceholder) },
-                    singleLine = true,
+                Button(
+                    onClick = onAskLexGuard,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .testTag("qa_question_input")
-                )
-                Spacer(Modifier.width(8.dp))
-                IconButton(
-                    onClick = { onSend(null) },
-                    enabled = draft.isNotBlank() && !isSending,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .background(DeepNavy, RoundedCornerShape(12.dp))
-                        .testTag("qa_send_button")
+                        .height(48.dp)
+                        .testTag("simple_report_ask_button")
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.Send,
-                        contentDescription = strings.sendQuestionDesc,
-                        tint = PureWhite
-                    )
+                    Icon(Icons.Outlined.Forum, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.navAskLexGuard, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+
+                OutlinedButton(
+                    onClick = onViewFullReport,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("detail_toggle_full_report_button")
+                ) {
+                    Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.viewFullReportButton, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
     }
 }
 
-@Composable
-private fun QaMessageBubble(message: QaMessage) {
-    Row(
-        modifier = Modifier
-            .widthIn(max = 840.dp)
-            .fillMaxWidth(),
-        horizontalArrangement = if (message.isUserMessage) Arrangement.End else Arrangement.Start
-    ) {
-        Surface(
-            color = if (message.isUserMessage) DeepNavy else PureWhite,
-            shape = RoundedCornerShape(14.dp),
-            border = if (message.isUserMessage) null else BorderStroke(1.dp, CrispBorder),
-            modifier = Modifier.widthIn(max = 560.dp)
-        ) {
-            Text(
-                text = message.text,
-                color = if (message.isUserMessage) PureWhite else SlateBody,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(12.dp)
-            )
-        }
-    }
+private fun Typography.withReportFontFamily(fontFamily: FontFamily): Typography {
+    return copy(
+        displaySmall = displaySmall.copy(fontFamily = fontFamily),
+        headlineMedium = headlineMedium.copy(fontFamily = fontFamily),
+        headlineSmall = headlineSmall.copy(fontFamily = fontFamily),
+        titleLarge = titleLarge.copy(fontFamily = fontFamily),
+        titleMedium = titleMedium.copy(fontFamily = fontFamily),
+        titleSmall = titleSmall.copy(fontFamily = fontFamily),
+        bodyLarge = bodyLarge.copy(fontFamily = fontFamily),
+        bodyMedium = bodyMedium.copy(fontFamily = fontFamily),
+        bodySmall = bodySmall.copy(fontFamily = fontFamily),
+        labelLarge = labelLarge.copy(fontFamily = fontFamily),
+        labelMedium = labelMedium.copy(fontFamily = fontFamily),
+        labelSmall = labelSmall.copy(fontFamily = fontFamily)
+    )
 }

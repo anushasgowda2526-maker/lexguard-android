@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.local.SessionPreferences
 import com.example.data.repository.DocumentRepository
 import com.example.domain.model.AppLanguage
+import com.example.domain.model.DocumentAnalysisStatus
 import com.example.domain.model.ExtractionProgress
 import com.example.domain.model.ExtractionStatus
 import com.example.domain.model.PiiMaskingResult
@@ -38,7 +39,9 @@ data class AnalyzeUiState(
     val canRetryExtraction: Boolean = false,
     val isAnalyzing: Boolean = false,
     val errorMessage: String? = null,
-    val completedDocumentId: Long? = null
+    val completedDocumentId: Long? = null,
+    val trackedDocumentId: Long? = null,
+    val storedFilePath: String? = null
 )
 
 class AnalyzeViewModel(
@@ -55,7 +58,7 @@ class AnalyzeViewModel(
 
     init {
         viewModelScope.launch {
-            val lang = preferences.selectedLanguage.first()
+            val lang = preferences.defaultAnalysisLanguage.first()
             val maskDefault = preferences.maskPiiByDefault.first()
             _uiState.update {
                 it.copy(
@@ -68,27 +71,62 @@ class AnalyzeViewModel(
 
     fun onDocumentPicked(context: Context, uri: Uri) {
         lastPickedUri = uri
-        runExtraction(context, uri)
+        runExtraction(context, uri, existingDocId = null)
     }
 
     fun retryExtraction(context: Context) {
         val uri = lastPickedUri ?: return
-        runExtraction(context, uri)
+        runExtraction(context, uri, existingDocId = _uiState.value.trackedDocumentId)
     }
 
-    private fun runExtraction(context: Context, uri: Uri) {
+    fun clearDocument() {
+        lastPickedUri = null
+        _uiState.update {
+            it.copy(
+                fileName = "",
+                fileType = "TEXT",
+                pageCount = 0,
+                rawText = "",
+                maskingPreview = PiiMaskingEngine.mask(""),
+                isExtracting = false,
+                extractionProgress = ExtractionProgress(),
+                extractionStatus = ExtractionStatus.IDLE,
+                ocrUsed = false,
+                ocrEngineLabel = null,
+                ocrConfidence = null,
+                warnings = emptyList(),
+                pageErrors = emptyList(),
+                canRetryExtraction = false,
+                errorMessage = null,
+                completedDocumentId = null,
+                trackedDocumentId = null,
+                storedFilePath = null
+            )
+        }
+    }
+
+    private fun runExtraction(context: Context, uri: Uri, existingDocId: Long?) {
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
+                    fileName = "",
+                    fileType = "TEXT",
+                    pageCount = 0,
+                    rawText = "",
+                    maskingPreview = PiiMaskingEngine.mask(""),
                     isExtracting = true,
                     extractionProgress = ExtractionProgress(
                         status = ExtractionStatus.DETECTING_TYPE,
-                        message = "Starting document extraction..."
+                        message = "Reading document..."
                     ),
                     extractionStatus = ExtractionStatus.DETECTING_TYPE,
+                    ocrUsed = false,
+                    ocrEngineLabel = null,
+                    ocrConfidence = null,
                     warnings = emptyList(),
                     pageErrors = emptyList(),
                     errorMessage = null,
+                    completedDocumentId = null,
                     canRetryExtraction = true
                 )
             }
@@ -101,6 +139,41 @@ class AnalyzeViewModel(
                     _uiState.update { it.copy(extractionProgress = progress) }
                 }
             )
+
+            // Copy original file bytes to internal app storage so Documents tab can manage it
+            val storedPath = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    val bytes = stream.readBytes()
+                    if (bytes.isNotEmpty() && bytes.size <= 15 * 1024 * 1024) {
+                        documentRepository.persistUploadedFileBytes(userId, outcome.fileName, bytes)
+                    } else null
+                }
+            }.getOrNull()
+
+            // Persist the uploaded document state cleanly in Documents
+            val trackedId = if (outcome.fileName.isNotBlank()) {
+                val uploadStatus = if (outcome.isUsableText) {
+                    DocumentAnalysisStatus.UPLOADED
+                } else {
+                    DocumentAnalysisStatus.UNREADABLE
+                }
+                runCatching {
+                    documentRepository.recordUploadedDocument(
+                        userId = userId,
+                        fileName = outcome.fileName,
+                        fileType = outcome.fileType,
+                        pageCount = outcome.pageCount,
+                        rawText = outcome.extractedText,
+                        status = uploadStatus,
+                        language = _uiState.value.selectedLanguage,
+                        errorMessage = outcome.errorMessage,
+                        storedFilePath = storedPath,
+                        existingDocumentId = existingDocId
+                    )
+                }.getOrNull()
+            } else {
+                existingDocId
+            }
 
             val masking = PiiMaskingEngine.mask(outcome.extractedText)
             _uiState.update {
@@ -123,7 +196,9 @@ class AnalyzeViewModel(
                     warnings = outcome.warnings,
                     pageErrors = outcome.pageErrors,
                     errorMessage = outcome.errorMessage,
-                    canRetryExtraction = true
+                    canRetryExtraction = true,
+                    trackedDocumentId = trackedId,
+                    storedFilePath = storedPath
                 )
             }
         }
@@ -179,12 +254,15 @@ class AnalyzeViewModel(
                 pageCount = state.pageCount.coerceAtLeast(1),
                 rawText = trimmedText,
                 maskPii = state.maskPiiEnabled,
-                language = state.selectedLanguage
+                language = state.selectedLanguage,
+                existingDocumentId = state.trackedDocumentId,
+                storedFilePath = state.storedFilePath
             ).onSuccess { docId ->
                 _uiState.update {
                     it.copy(
                         isAnalyzing = false,
-                        completedDocumentId = docId
+                        completedDocumentId = docId,
+                        trackedDocumentId = docId
                     )
                 }
             }.onFailure { err ->

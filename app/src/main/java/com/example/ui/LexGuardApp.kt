@@ -1,5 +1,6 @@
 package com.example.ui
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -10,13 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Analytics
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.rounded.Analytics
-import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -52,39 +50,57 @@ import com.example.di.AppContainer
 import com.example.domain.i18n.AppStrings
 import com.example.domain.i18n.LocalizedStrings
 import com.example.domain.model.AppLanguage
+import com.example.domain.model.TextSizeOption
+import com.example.domain.model.ThemeMode
 import com.example.domain.model.UserProfile
 import com.example.ui.screens.AnalyzeScreen
+import com.example.ui.screens.AskLexGuardScreen
 import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.ClauseSearchScreen
+import com.example.ui.screens.CompareVersionsScreen
 import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.DeadlinesScreen
+import com.example.ui.screens.DeveloperSettingsScreen
 import com.example.ui.screens.DocumentDetailScreen
-import com.example.ui.screens.HistoryScreen
+import com.example.ui.screens.DocumentsScreen
+import com.example.ui.screens.IntelligenceScreen
+import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.SettingsScreen
-import com.example.ui.theme.DeepNavy
-import com.example.ui.theme.PureWhite
-import com.example.ui.theme.SlateMuted
-import com.example.ui.theme.SoftAlabaster
-import com.example.ui.theme.SoftLavender
-import com.example.ui.theme.SubtlePurple
+import com.example.ui.theme.LexGuardTheme
+import com.example.ui.theme.LocalLexGuardColors
 import com.example.ui.viewmodel.AnalyzeViewModel
+import com.example.ui.viewmodel.AskLexGuardViewModel
 import com.example.ui.viewmodel.AuthSessionState
 import com.example.ui.viewmodel.AuthViewModel
+import com.example.ui.viewmodel.ClauseSearchViewModel
+import com.example.ui.viewmodel.CompareViewModel
 import com.example.ui.viewmodel.DashboardViewModel
+import com.example.ui.viewmodel.DeadlinesViewModel
 import com.example.ui.viewmodel.DocumentDetailViewModel
-import com.example.ui.viewmodel.HistoryViewModel
+import com.example.ui.viewmodel.DocumentsViewModel
+import com.example.ui.viewmodel.IntelligenceViewModel
+import com.example.ui.viewmodel.ProfileViewModel
 import com.example.ui.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
 
-private const val ROUTE_DASHBOARD = "dashboard"
-private const val ROUTE_ANALYZE = "analyze"
-private const val ROUTE_HISTORY = "history"
-private const val ROUTE_SETTINGS = "settings"
-private const val ROUTE_DOCUMENT_DETAIL = "document_detail/{docId}"
+internal const val ROUTE_DASHBOARD = "dashboard"
+internal const val ROUTE_DOCUMENTS = "documents"
+internal const val ROUTE_ANALYZE = "analyze"
+internal const val ROUTE_PROFILE = "profile"
+
+internal const val ROUTE_ASK_LEXGUARD = "ask_lexguard"
+internal const val ROUTE_INTELLIGENCE = "intelligence"
+internal const val ROUTE_COMPARE = "compare"
+internal const val ROUTE_CLAUSE_SEARCH = "clause_search?query={query}"
+internal const val ROUTE_DEADLINES = "deadlines"
+internal const val ROUTE_SETTINGS = "settings"
+internal const val ROUTE_DEVELOPER_SETTINGS = "developer_settings"
+internal const val ROUTE_DOCUMENT_DETAIL = "document_detail/{docId}"
 
 private data class TopLevelDestination(
     val route: String,
     val label: String,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
+    val icon: ImageVector,
     val testTag: String
 )
 
@@ -93,6 +109,13 @@ fun LexGuardApp(container: AppContainer) {
     val selectedLanguage by container.preferences.selectedLanguage.collectAsStateWithLifecycle(
         initialValue = AppLanguage.EN
     )
+    val themeMode by container.preferences.themeMode.collectAsStateWithLifecycle(
+        initialValue = ThemeMode.SYSTEM
+    )
+    val textSizeOption by container.preferences.textSizeOption.collectAsStateWithLifecycle(
+        initialValue = TextSizeOption.STANDARD
+    )
+
     val strings = LocalizedStrings.get(selectedLanguage)
     val scope = rememberCoroutineScope()
 
@@ -103,44 +126,46 @@ fun LexGuardApp(container: AppContainer) {
     )
     val sessionState by authViewModel.sessionState.collectAsStateWithLifecycle()
 
-    when (val session = sessionState) {
-        AuthSessionState.Loading -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(PureWhite),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = DeepNavy)
-            }
-        }
-
-        AuthSessionState.Unauthenticated -> {
-            AuthScreen(
-                viewModel = authViewModel,
-                strings = strings,
-                selectedLanguage = selectedLanguage,
-                onLanguageSelected = { lang ->
-                    scope.launch { container.preferences.setLanguage(lang) }
+    LexGuardTheme(themeMode = themeMode, textSizeOption = textSizeOption, language = selectedLanguage) {
+        when (val session = sessionState) {
+            AuthSessionState.Loading -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
-            )
-        }
+            }
 
-        is AuthSessionState.Authenticated -> {
-            key(session.user.id) {
-                AuthenticatedWorkspace(
-                    container = container,
-                    user = session.user,
+            AuthSessionState.Unauthenticated -> {
+                AuthScreen(
+                    viewModel = authViewModel,
                     strings = strings,
-                    activeLanguage = selectedLanguage
+                    selectedLanguage = selectedLanguage,
+                    onLanguageSelected = { lang ->
+                        scope.launch { container.preferences.setLanguage(lang) }
+                    }
                 )
+            }
+
+            is AuthSessionState.Authenticated -> {
+                key(session.user.id) {
+                    AuthenticatedWorkspace(
+                        container = container,
+                        user = session.user,
+                        strings = strings,
+                        activeLanguage = selectedLanguage
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun AuthenticatedWorkspace(
+internal fun AuthenticatedWorkspace(
     container: AppContainer,
     user: UserProfile,
     strings: AppStrings,
@@ -150,11 +175,34 @@ private fun AuthenticatedWorkspace(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
+    val analyzeVm: AnalyzeViewModel = viewModel(
+        key = "analyze_${user.id}",
+        factory = viewModelFactory {
+            initializer {
+                AnalyzeViewModel(
+                    documentRepository = container.documentRepository,
+                    documentExtractor = container.documentExtractor,
+                    preferences = container.preferences,
+                    userId = user.id
+                )
+            }
+        }
+    )
+
+    val askLexGuardVm: AskLexGuardViewModel = viewModel(
+        key = "ask_lexguard_${user.id}",
+        factory = viewModelFactory {
+            initializer { AskLexGuardViewModel(container.documentRepository, user.id) }
+        }
+    )
+    val selectedDocument by askLexGuardVm.selectedDocument.collectAsStateWithLifecycle()
+
+    // Exact 4 Bottom Navigation Tabs: Home, Documents, Analysis, Profile
     val destinations = listOf(
-        TopLevelDestination(ROUTE_DASHBOARD, strings.navDashboard, Icons.Rounded.Dashboard, Icons.Outlined.Dashboard, "nav_dashboard"),
-        TopLevelDestination(ROUTE_ANALYZE, strings.navAnalyze, Icons.Rounded.Analytics, Icons.Outlined.Analytics, "nav_analyze"),
-        TopLevelDestination(ROUTE_HISTORY, strings.navHistory, Icons.Rounded.History, Icons.Outlined.History, "nav_history"),
-        TopLevelDestination(ROUTE_SETTINGS, strings.navSettings, Icons.Rounded.Settings, Icons.Outlined.Settings, "nav_settings")
+        TopLevelDestination(ROUTE_DASHBOARD, strings.navDashboard, Icons.Outlined.Home, "nav_dashboard"),
+        TopLevelDestination(ROUTE_DOCUMENTS, strings.navHistory, Icons.Outlined.FolderOpen, "nav_documents"),
+        TopLevelDestination(ROUTE_ANALYZE, strings.navAnalyze, Icons.Outlined.Analytics, "nav_analyze"),
+        TopLevelDestination(ROUTE_PROFILE, strings.navProfile, Icons.Outlined.Person, "nav_profile")
     )
 
     val showChrome = currentRoute in destinations.map { it.route }
@@ -169,16 +217,25 @@ private fun AuthenticatedWorkspace(
         }
     }
 
+    fun openAskLexGuardForDoc(docId: Long?) {
+        if (docId != null) {
+            askLexGuardVm.selectDocument(docId)
+        }
+        navController.navigate(ROUTE_ASK_LEXGUARD) {
+            launchSingleTop = true
+        }
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useNavRail = maxWidth >= 640.dp
 
         Scaffold(
-            containerColor = SoftAlabaster,
+            containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets.safeDrawing,
             bottomBar = {
                 if (showChrome && !useNavRail) {
                     NavigationBar(
-                        containerColor = PureWhite,
+                        containerColor = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp
                     ) {
                         destinations.forEach { dest ->
@@ -188,7 +245,7 @@ private fun AuthenticatedWorkspace(
                                 onClick = { navigateTopLevel(dest.route) },
                                 icon = {
                                     Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        imageVector = dest.icon,
                                         contentDescription = dest.label
                                     )
                                 },
@@ -196,15 +253,16 @@ private fun AuthenticatedWorkspace(
                                     Text(
                                         text = dest.label,
                                         style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = SubtlePurple,
-                                    selectedTextColor = DeepNavy,
-                                    indicatorColor = SoftLavender,
-                                    unselectedIconColor = SlateMuted,
-                                    unselectedTextColor = SlateMuted
+                                    selectedIconColor = MaterialTheme.colorScheme.secondary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    unselectedIconColor = LocalLexGuardColors.current.mutedText,
+                                    unselectedTextColor = LocalLexGuardColors.current.mutedText
                                 ),
                                 modifier = Modifier.testTag(dest.testTag)
                             )
@@ -219,7 +277,7 @@ private fun AuthenticatedWorkspace(
                     .padding(innerPadding)
             ) {
                 if (showChrome && useNavRail) {
-                    NavigationRail(containerColor = PureWhite) {
+                    NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
                         destinations.forEach { dest ->
                             val selected = currentRoute == dest.route
                             NavigationRailItem(
@@ -227,17 +285,17 @@ private fun AuthenticatedWorkspace(
                                 onClick = { navigateTopLevel(dest.route) },
                                 icon = {
                                     Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        imageVector = dest.icon,
                                         contentDescription = dest.label
                                     )
                                 },
-                                label = { Text(dest.label) },
+                                label = { Text(dest.label, maxLines = 1) },
                                 colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = SubtlePurple,
-                                    selectedTextColor = DeepNavy,
-                                    indicatorColor = SoftLavender,
-                                    unselectedIconColor = SlateMuted,
-                                    unselectedTextColor = SlateMuted
+                                    selectedIconColor = MaterialTheme.colorScheme.secondary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    unselectedIconColor = LocalLexGuardColors.current.mutedText,
+                                    unselectedTextColor = LocalLexGuardColors.current.mutedText
                                 ),
                                 modifier = Modifier.testTag(dest.testTag)
                             )
@@ -261,50 +319,79 @@ private fun AuthenticatedWorkspace(
                             viewModel = dashboardVm,
                             user = user,
                             strings = strings,
-                            onNavigateToAnalyze = { navigateTopLevel(ROUTE_ANALYZE) },
-                            onNavigateToHistory = { navigateTopLevel(ROUTE_HISTORY) },
-                            onOpenDocument = { docId ->
-                                navController.navigate("document_detail/$docId")
-                            }
+                            selectedDocument = selectedDocument,
+                            onOpenProfile = { navigateTopLevel(ROUTE_PROFILE) },
+                            onOpenAnalyze = { navigateTopLevel(ROUTE_ANALYZE) },
+                            onOpenDocuments = { navigateTopLevel(ROUTE_DOCUMENTS) },
+                            onOpenAskLexGuard = { docId -> openAskLexGuardForDoc(docId) },
+                            onOpenRiskAnalytics = { navController.navigate(ROUTE_INTELLIGENCE) },
+                            onOpenCompare = { navController.navigate(ROUTE_COMPARE) },
+                            onOpenClauseSearch = { navController.navigate("clause_search?query=") }
                         )
                     }
 
-                    composable(ROUTE_ANALYZE) {
-                        val analyzeVm: AnalyzeViewModel = viewModel(
-                            key = "analyze_${user.id}",
+                    composable(ROUTE_DOCUMENTS) {
+                        val documentsVm: DocumentsViewModel = viewModel(
+                            key = "documents_${user.id}",
                             factory = viewModelFactory {
                                 initializer {
-                                    AnalyzeViewModel(
+                                    DocumentsViewModel(
                                         documentRepository = container.documentRepository,
-                                        documentExtractor = container.documentExtractor,
-                                        preferences = container.preferences,
-                                        userId = user.id
+                                        userId = user.id,
+                                        preferences = container.preferences
                                     )
                                 }
                             }
                         )
+                        DocumentsScreen(
+                            viewModel = documentsVm,
+                            strings = strings,
+                            onOpenDocument = { docId ->
+                                navController.navigate("document_detail/$docId")
+                            },
+                            onNavigateToAnalyze = { navigateTopLevel(ROUTE_ANALYZE) },
+                            onOpenCompare = { navController.navigate(ROUTE_COMPARE) }
+                        )
+                    }
+
+                    composable(ROUTE_ANALYZE) {
                         AnalyzeScreen(
                             viewModel = analyzeVm,
                             strings = strings,
                             onAnalysisComplete = { docId ->
+                                askLexGuardVm.selectDocument(docId)
                                 navController.navigate("document_detail/$docId")
                             }
                         )
                     }
 
-                    composable(ROUTE_HISTORY) {
-                        val historyVm: HistoryViewModel = viewModel(
-                            key = "history_${user.id}",
+                    composable(ROUTE_ASK_LEXGUARD) {
+                        AskLexGuardScreen(
+                            viewModel = askLexGuardVm,
+                            strings = strings,
+                            activeLanguage = activeLanguage,
+                            onNavigateToAnalyze = { navigateTopLevel(ROUTE_ANALYZE) },
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(ROUTE_PROFILE) {
+                        val profileVm: ProfileViewModel = viewModel(
+                            key = "profile_${user.id}",
                             factory = viewModelFactory {
-                                initializer { HistoryViewModel(container.documentRepository, user.id) }
+                                initializer {
+                                    ProfileViewModel(
+                                        authRepository = container.authRepository,
+                                        userId = user.id,
+                                        preferences = container.preferences
+                                    )
+                                }
                             }
                         )
-                        HistoryScreen(
-                            viewModel = historyVm,
-                            strings = strings,
-                            onOpenDocument = { docId ->
-                                navController.navigate("document_detail/$docId")
-                            }
+                        ProfileScreen(
+                            viewModel = profileVm,
+                            user = user,
+                            strings = strings
                         )
                     }
 
@@ -316,7 +403,8 @@ private fun AuthenticatedWorkspace(
                                     SettingsViewModel(
                                         preferences = container.preferences,
                                         authRepository = container.authRepository,
-                                        legalAiRepository = container.legalAiRepository
+                                        legalAiRepository = container.legalAiRepository,
+                                        documentRepository = container.documentRepository
                                     )
                                 }
                             }
@@ -324,7 +412,109 @@ private fun AuthenticatedWorkspace(
                         SettingsScreen(
                             viewModel = settingsVm,
                             user = user,
-                            strings = strings
+                            strings = strings,
+                            onOpenDeveloperSettings = { navController.navigate(ROUTE_DEVELOPER_SETTINGS) },
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(ROUTE_INTELLIGENCE) {
+                        val intelVm: IntelligenceViewModel = viewModel(
+                            key = "intel_${user.id}",
+                            factory = viewModelFactory {
+                                initializer { IntelligenceViewModel(container.documentRepository, user.id) }
+                            }
+                        )
+                        IntelligenceScreen(
+                            viewModel = intelVm,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(ROUTE_COMPARE) {
+                        val compareVm: CompareViewModel = viewModel(
+                            key = "compare_${user.id}",
+                            factory = viewModelFactory {
+                                initializer {
+                                    CompareViewModel(
+                                        documentRepository = container.documentRepository,
+                                        documentExtractor = container.documentExtractor,
+                                        userId = user.id
+                                    )
+                                }
+                            }
+                        )
+                        CompareVersionsScreen(
+                            viewModel = compareVm,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(
+                        route = ROUTE_CLAUSE_SEARCH,
+                        arguments = listOf(
+                            navArgument("query") {
+                                type = NavType.StringType
+                                defaultValue = ""
+                            }
+                        )
+                    ) { entry ->
+                        val initialQ = Uri.decode(entry.arguments?.getString("query").orEmpty())
+                        val searchVm: ClauseSearchViewModel = viewModel(
+                            key = "clause_search_${user.id}_$initialQ",
+                            factory = viewModelFactory {
+                                initializer {
+                                    ClauseSearchViewModel(
+                                        documentRepository = container.documentRepository,
+                                        userId = user.id,
+                                        initialQuery = initialQ
+                                    )
+                                }
+                            }
+                        )
+                        ClauseSearchScreen(
+                            viewModel = searchVm,
+                            strings = strings,
+                            onOpenDocument = { docId ->
+                                navController.navigate("document_detail/$docId")
+                            },
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(ROUTE_DEADLINES) {
+                        val deadlinesVm: DeadlinesViewModel = viewModel(
+                            key = "deadlines_${user.id}",
+                            factory = viewModelFactory {
+                                initializer { DeadlinesViewModel(container.documentRepository, user.id) }
+                            }
+                        )
+                        DeadlinesScreen(
+                            viewModel = deadlinesVm,
+                            onOpenDocument = { docId ->
+                                navController.navigate("document_detail/$docId")
+                            },
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(ROUTE_DEVELOPER_SETTINGS) {
+                        val settingsVm: SettingsViewModel = viewModel(
+                            key = "dev_settings_${user.id}",
+                            factory = viewModelFactory {
+                                initializer {
+                                    SettingsViewModel(
+                                        preferences = container.preferences,
+                                        authRepository = container.authRepository,
+                                        legalAiRepository = container.legalAiRepository,
+                                        documentRepository = container.documentRepository
+                                    )
+                                }
+                            }
+                        )
+                        DeveloperSettingsScreen(
+                            viewModel = settingsVm,
+                            onBack = { navController.popBackStack() }
                         )
                     }
 
@@ -336,13 +526,21 @@ private fun AuthenticatedWorkspace(
                         val detailVm: DocumentDetailViewModel = viewModel(
                             key = "detail_${user.id}_$docId",
                             factory = viewModelFactory {
-                                initializer { DocumentDetailViewModel(container.documentRepository, docId) }
+                                initializer {
+                                    DocumentDetailViewModel(
+                                        documentRepository = container.documentRepository,
+                                        documentId = docId,
+                                        preferences = container.preferences
+                                    )
+                                }
                             }
                         )
                         DocumentDetailScreen(
                             viewModel = detailVm,
                             strings = strings,
-                            activeLanguage = activeLanguage,
+                            onAskAboutDocument = { targetDocId ->
+                                openAskLexGuardForDoc(targetDocId)
+                            },
                             onBack = { navController.popBackStack() }
                         )
                     }
